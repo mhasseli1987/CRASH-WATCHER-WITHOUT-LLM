@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+settings.json
+settings.backup*.json
+calibration/
+startup.log
+.freebuff/
+.cloud-attachments/
