@@ -1,0 +1,101 @@
+"""تنطیمات برنامه؛ در settings.json کنار همین فایل ذخیره می‌شود."""
+from __future__ import annotations
+
+import json
+from copy import deepcopy
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PATH = ROOT / "settings.json"
+
+DEFAULTS = {
+    # ناحیهٔ ضریب جاری (مختصات همان مونیتور شمارهٔ monitor)
+    "result_region": {"monitor": 1, "x": 274, "y": 363, "width": 403, "height": 220},
+    # نقطهٔ کلیک سه رنگ
+    "bet_points": {"red": [415, 725], "green": [485, 725], "yellow": [554, 725]},
+    # جای دکمه‌های x2 و /2 (مختصات مطلق صفحه، monitor صفر)
+    "x2_region": None,
+    "bot_mode": "turnbal",
+    "thresholds": {"red": 2.0, "yellow": 10.0},
+    "cashout_target": 1.9,
+    "min_gap": 2,
+    "max_streak": 3,
+    "interval_ms": 250,
+    "live_bets": True,
+    "click_restore_cursor": True,
+    "rules": {
+        "turnbal": {
+            "red": True,
+            "green": True,
+            "yellow": True,
+            "pair_flip": True,
+            "cashout": True,
+        },
+        "classic": {
+            "pair_flip": True,
+            "row_signal": True,
+            "streak_signal": True,
+            "value_bet": True,
+            "cashout": True,
+        },
+    },
+}
+
+
+def _merge(base: dict, incoming: dict) -> dict:
+    """پیش‌فرض‌ها را با مقادیر ذخیره‌شده ترکیب می‌کند."""
+    for key, value in (incoming or {}).items():
+        if isinstance(value, dict) and isinstance(base.get(key), dict):
+            _merge(base[key], value)
+        else:
+            base[key] = value
+    return base
+
+
+class Store:
+    def __init__(self, path: Path = PATH):
+        self.path = Path(path)
+        self.data = deepcopy(DEFAULTS)
+        self.load()
+
+    def load(self) -> None:
+        try:
+            incoming = json.loads(self.path.read_text(encoding="utf-8"))
+        except Exception:
+            incoming = None
+        if isinstance(incoming, dict):
+            self.data = _merge(deepcopy(DEFAULTS), incoming)
+
+    def save(self) -> None:
+        try:
+            self.path.write_text(
+                json.dumps(self.data, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+        except Exception:
+            pass
+
+    def get(self, dotted: str, default=None):
+        node = self.data
+        for part in dotted.split("."):
+            if not isinstance(node, dict) or part not in node:
+                return default
+            node = node[part]
+        return node
+
+    def set(self, dotted: str, value) -> None:
+        parts = dotted.split(".")
+        node = self.data
+        for part in parts[:-1]:
+            child = node.get(part)
+            if not isinstance(child, dict):
+                child = {}
+                node[part] = child
+            node = child
+        node[parts[-1]] = value
+
+    def enabled(self, mode: str, key: str) -> bool:
+        return bool(self.get(f"rules.{mode}.{key}", False))
+
+    def set_enabled(self, mode: str, key: str, on: bool) -> None:
+        self.set(f"rules.{mode}.{key}", bool(on))
