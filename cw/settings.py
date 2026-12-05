@@ -1,4 +1,4 @@
-"""تنطیمات برنامه؛ در settings.json کنار همین فایل ذخیره می‌شود."""
+"""تنظیمات برنامه؛ در settings.json کنار همین فایل ذخیره می‌شود."""
 from __future__ import annotations
 
 import json
