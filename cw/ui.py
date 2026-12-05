@@ -304,6 +304,9 @@ class MainWindow(QWidget):
             width = max(400, min(470, avail.width() - 40))
             height = max(420, min(830, avail.height() - 80))
         self.resize(width, height)
+        if avail is not None:
+            # Keep the supplied game/Live Stats capture regions uncovered.
+            self.move(max(avail.left(), avail.right() - width - 12), avail.top() + 12)
 
     def _build(self) -> None:
         outer = QVBoxLayout(self)
@@ -404,14 +407,14 @@ class MainWindow(QWidget):
 
         self.history_slot = RegionSlot(HISTORY_NAME)
         self.history_slot.requested.connect(self.pick_history)
-        history_hint = QLabel("نمودار ۶ ضریب آخر — ربات همیشه زنده می‌خواندش")
+        history_hint = QLabel("تاریخچهٔ ۶تایی؛ جمع‌آوری تا ۱۰ نتیجه، سپس ۵ دست")
         history_hint.setObjectName("cardHint")
         layout.addWidget(self.history_slot)
         layout.addWidget(history_hint)
 
         self.colors_slot = RegionSlot(COLORS_NAME)
         self.colors_slot.requested.connect(self.pick_colors)
-        colors_hint = QLabel("نمودار رنگ‌ها — ربات همیشه زنده می‌خواندش")
+        colors_hint = QLabel("رنگ هر نتیجه از ضریب همان نتیجه تعیین می‌شود")
         colors_hint.setObjectName("cardHint")
         layout.addWidget(self.colors_slot)
         layout.addWidget(colors_hint)
@@ -454,7 +457,7 @@ class MainWindow(QWidget):
         top.addWidget(self.state, 0, Qt.AlignLeft | Qt.AlignVCenter)
 
         self.dots = Dots()
-        self.history = QLabel("آخرین ۶ (زنده): —")
+        self.history = QLabel("نمونه‌های تاریخچه: —")
         self.history.setObjectName("historyLine")
         self.message = QLabel("آماده")
         self.message.setObjectName("message")
@@ -489,6 +492,9 @@ class MainWindow(QWidget):
         self.message.setText(f"{key}: {'روشن' if on else 'خاموش'}")
 
     def toggle_mode(self) -> None:
+        if self.engine is not None:
+            self.message.setText("اول STOP کنید، بعد حالت را تغییر دهید")
+            return
         self.mode = "classic" if self.mode == "turnbal" else "turnbal"
         self.store.set("bot_mode", self.mode)
         self.store.save()
@@ -505,7 +511,9 @@ class MainWindow(QWidget):
             done = (CAL_DIR / f"{key}.png").exists()
             self.slots[key].set_done(done, samples.get(key) if done else None)
         self.x2_slot.set_region(self.store.get("x2_region"))
-        self.bet_button_slot.set_region(self.store.get("bet_button_region"))
+        self.bet_button_slot.set_region(
+            self.store.get(f"mode_regions.{self.mode}.bet_button_region")
+            or self.store.get("bet_button_region"))
         self.history_slot.set_region(self.store.get("history_region"))
         self.colors_slot.set_region(self.store.get("colors_region"))
         points = self.store.get("bet_points", {}) or {}
@@ -539,16 +547,18 @@ class MainWindow(QWidget):
 
     def _save_region(self, key: str, slot, sample: str, rect, origin=None) -> None:
         self.picker = None
-        origin = origin or rect.topLeft()
+        # RegionPicker.picked already emits desktop coordinates.
         region = {
             "monitor": 1,
-            "x": int(rect.x() + origin.x()),
-            "y": int(rect.y() + origin.y()),
+            "x": int(rect.x()),
+            "y": int(rect.y()),
             "width": int(rect.width()),
             "height": int(rect.height()),
         }
         region = monitor_local(region, self.grabber.monitors())
         self.store.set(key, region)
+        if key == 'bet_button_region':
+            self.store.set(f'mode_regions.{self.mode}.bet_button_region', region)
         self.store.save()
         slot.set_region(region)
         try:
@@ -592,7 +602,8 @@ class MainWindow(QWidget):
         self.message.setText(f"کادر کوچکی روی دکمهٔ شرط {COLOR_FA[color]} بکشید")
 
     def _save_bet_point(self, color: str, rect, origin=None) -> None:
-        center = rect.center() + (origin or rect.topLeft())
+        # RegionPicker.picked already emits desktop coordinates.
+        center = rect.center()
         monitors = self.grabber.monitors()
         monitor = next(
             (i for i, info in enumerate(monitors[1:], start=1)
@@ -654,15 +665,13 @@ class MainWindow(QWidget):
             self._start_run()
 
     def _start_run(self) -> None:
-        if not any((CAL_DIR / f"{key}.png").exists() for key, _name in SLOTS):
-            self.message.setText("اول سه ضریب را کالیبره کنید")
-            return
         self.engine = Engine(self.store, self.mode)
         self.engine.reading.connect(self._on_reading)
         self.engine.round_result.connect(self._on_result)
         self.engine.decision.connect(self._on_decision)
         self.engine.message.connect(self._on_message)
         self.engine.history_seen.connect(self._on_history)
+        self.engine.finished.connect(self._engine_finished)
         self.engine.start()
         self.start.setText("STOP")
         self.start.setProperty("running", "true")
@@ -671,20 +680,30 @@ class MainWindow(QWidget):
         self.state.setText("در حال پایش")
         self.message.setText("پایش شروع شد")
 
-    def _stop_run(self) -> None:
-        engine, self.engine = self.engine, None
-        if engine is not None:
-            engine.stop()
-            engine.wait(2500)
+    def _engine_finished(self) -> None:
+        if self.sender() is not self.engine:
+            return
+        self.engine.deleteLater()
+        self.engine = None
         self.start.setText("START")
+        self.start.setEnabled(True)
         self.start.setProperty("running", "false")
         self.start.style().unpolish(self.start)
         self.start.style().polish(self.start)
-        self.state.setText("غیرفعال")
-        self.multiplier.setText("—")
+        self.state.setText("پایان اجرا")
+
+    def _stop_run(self) -> None:
+        if self.engine is not None:
+            self.engine.stop()
+            self.start.setEnabled(False)
+            self.message.setText("در حال توقف؛ منتظر پایان خواندن تصویر")
 
     def closeEvent(self, event):  # noqa: N802
-        self._stop_run()
+        if self.engine is not None:
+            self.engine.stop()
+            self.engine.wait()
+            self.engine.deleteLater()
+            self.engine = None
         super().closeEvent(event)
 
     # ── نمایشگر ──────────────────────────────────────────────────────────
@@ -695,10 +714,10 @@ class MainWindow(QWidget):
 
     def _on_history(self, pairs) -> None:
         if not pairs:
-            self.history.setText("آخرین ۶ (زنده): —")
+            self.history.setText("نمونه‌های تاریخچه: —")
             return
         text = " · ".join(f"{float(value):.2f}×" for value, _color in pairs)
-        self.history.setText(f"آخرین ۶ (زنده): {text}")
+        self.history.setText(f"نمونه‌های تاریخچه: {text}")
 
     def _on_result(self, value: float, color: str) -> None:
         self.dots.append(color)

@@ -26,6 +26,8 @@ DEFAULTS = {
     "bot_mode": "turnbal",
     "thresholds": {"red": 2.0, "yellow": 10.0},
     "cashout_target": 1.9,
+    "base_stakes": {},  # Captured once per mode, preserved between cycles/starts.
+    "mode_regions": {},
     "min_gap": 2,
     "max_streak": 3,
     "interval_ms": 250,

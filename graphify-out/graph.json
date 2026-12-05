@@ -1,0 +1,2830 @@
+{
+  "nodes": [
+    {
+      "id": "file::batch",
+      "label": "batch.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py:1"
+    },
+    {
+      "id": "batch::batch",
+      "label": "Batch",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py:7"
+    },
+    {
+      "id": "batch::batch::__init__",
+      "label": ".__init__",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py:8"
+    },
+    {
+      "id": "batch::batch::observe",
+      "label": ".observe",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py:14"
+    },
+    {
+      "id": "batch::batch::prepare",
+      "label": ".prepare",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py:36"
+    },
+    {
+      "id": "batch::batch::restart",
+      "label": ".restart",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py:50"
+    },
+    {
+      "id": "batch::batch::done",
+      "label": ".done",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py:57"
+    },
+    {
+      "id": "batch::batch::next",
+      "label": ".next",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py:61"
+    },
+    {
+      "id": "file::capture",
+      "label": "capture.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py:1"
+    },
+    {
+      "id": "capture::to_box",
+      "label": "to_box",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py:12"
+    },
+    {
+      "id": "capture::monitor_local",
+      "label": "monitor_local",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py:30"
+    },
+    {
+      "id": "capture::to_absolute",
+      "label": "to_absolute",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py:44"
+    },
+    {
+      "id": "capture::grabber",
+      "label": "Grabber",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py:55"
+    },
+    {
+      "id": "capture::grabber::__init__",
+      "label": ".__init__",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py:58"
+    },
+    {
+      "id": "capture::grabber::sct",
+      "label": ".sct",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py:62"
+    },
+    {
+      "id": "capture::grabber::monitors",
+      "label": ".monitors",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py:69"
+    },
+    {
+      "id": "capture::grabber::grab",
+      "label": ".grab",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py:72"
+    },
+    {
+      "id": "file::charts",
+      "label": "charts.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py:1"
+    },
+    {
+      "id": "charts::same",
+      "label": "same",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py:17"
+    },
+    {
+      "id": "charts::align_pairs",
+      "label": "align_pairs",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py:22"
+    },
+    {
+      "id": "charts::sync_history",
+      "label": "sync_history",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py:31"
+    },
+    {
+      "id": "charts::_masks",
+      "label": "_masks",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py:54"
+    },
+    {
+      "id": "charts::_color_at",
+      "label": "_color_at",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py:65"
+    },
+    {
+      "id": "charts::colors_in_cells",
+      "label": "colors_in_cells",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py:74"
+    },
+    {
+      "id": "charts::_band_colors",
+      "label": "_band_colors",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py:112"
+    },
+    {
+      "id": "file::clicker",
+      "label": "clicker.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\clicker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\clicker.py:1"
+    },
+    {
+      "id": "clicker::point",
+      "label": "POINT",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\clicker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\clicker.py:18"
+    },
+    {
+      "id": "clicker::click_point",
+      "label": "click_point",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\clicker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\clicker.py:22"
+    },
+    {
+      "id": "clicker::set_numeric_value",
+      "label": "set_numeric_value",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\clicker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\clicker.py:37"
+    },
+    {
+      "id": "file::engine",
+      "label": "engine.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:1"
+    },
+    {
+      "id": "engine::_thumb",
+      "label": "_thumb",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:29"
+    },
+    {
+      "id": "engine::_score",
+      "label": "_score",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:34"
+    },
+    {
+      "id": "engine::engine",
+      "label": "Engine",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:40"
+    },
+    {
+      "id": "engine::engine::__init__",
+      "label": ".__init__",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:47"
+    },
+    {
+      "id": "engine::engine::stop",
+      "label": ".stop",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:57"
+    },
+    {
+      "id": "engine::engine::_load_templates",
+      "label": "._load_templates",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:61"
+    },
+    {
+      "id": "engine::engine::_match_state",
+      "label": "._match_state",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:78"
+    },
+    {
+      "id": "engine::engine::_match_bet_button",
+      "label": "._match_bet_button",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:92"
+    },
+    {
+      "id": "engine::engine::_read_charts",
+      "label": "._read_charts",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:117"
+    },
+    {
+      "id": "engine::engine::_enabled",
+      "label": "._enabled",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:141"
+    },
+    {
+      "id": "engine::engine::_thresholds",
+      "label": "._thresholds",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:144"
+    },
+    {
+      "id": "engine::engine::_button_region",
+      "label": "._button_region",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:149"
+    },
+    {
+      "id": "engine::engine::_click",
+      "label": "._click",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:152"
+    },
+    {
+      "id": "engine::engine::_record",
+      "label": "._record",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:171"
+    },
+    {
+      "id": "engine::engine::_set_cashout",
+      "label": "._set_cashout",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:176"
+    },
+    {
+      "id": "engine::engine::_read_region_text",
+      "label": "._read_region_text",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:189"
+    },
+    {
+      "id": "engine::engine::_read_counts",
+      "label": "._read_counts",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:197"
+    },
+    {
+      "id": "engine::engine::_read_amount",
+      "label": "._read_amount",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:208"
+    },
+    {
+      "id": "engine::engine::_start_stakes",
+      "label": "._start_stakes",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:211"
+    },
+    {
+      "id": "engine::engine::_set_amount",
+      "label": "._set_amount",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:223"
+    },
+    {
+      "id": "engine::engine::run",
+      "label": ".run",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:241"
+    },
+    {
+      "id": "engine::engine::_run_batch",
+      "label": "._run_batch",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:248"
+    },
+    {
+      "id": "file::ocr",
+      "label": "ocr.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:1"
+    },
+    {
+      "id": "ocr::parse_amount",
+      "label": "parse_amount",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:12"
+    },
+    {
+      "id": "ocr::parse_bet_counts",
+      "label": "parse_bet_counts",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:24"
+    },
+    {
+      "id": "ocr::parse_multiplier",
+      "label": "parse_multiplier",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:32"
+    },
+    {
+      "id": "ocr::parse_result_multiplier",
+      "label": "parse_result_multiplier",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:47"
+    },
+    {
+      "id": "ocr::parse_multipliers",
+      "label": "parse_multipliers",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:66"
+    },
+    {
+      "id": "ocr::text_state",
+      "label": "text_state",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:80"
+    },
+    {
+      "id": "ocr::reader",
+      "label": "Reader",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:91"
+    },
+    {
+      "id": "ocr::reader::__init__",
+      "label": ".__init__",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:94"
+    },
+    {
+      "id": "ocr::reader::read",
+      "label": ".read",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:99"
+    },
+    {
+      "id": "ocr::_detection_texts",
+      "label": "_detection_texts",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:131"
+    },
+    {
+      "id": "file::picker",
+      "label": "picker.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:1"
+    },
+    {
+      "id": "picker::span",
+      "label": "span",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:11"
+    },
+    {
+      "id": "picker::virtual_geometry",
+      "label": "virtual_geometry",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:18"
+    },
+    {
+      "id": "picker::regionpicker",
+      "label": "RegionPicker",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:28"
+    },
+    {
+      "id": "picker::regionpicker::__init__",
+      "label": ".__init__",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:31"
+    },
+    {
+      "id": "picker::regionpicker::keypressevent",
+      "label": ".keyPressEvent",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:42"
+    },
+    {
+      "id": "picker::regionpicker::mousepressevent",
+      "label": ".mousePressEvent",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:48"
+    },
+    {
+      "id": "picker::regionpicker::mousemoveevent",
+      "label": ".mouseMoveEvent",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:54"
+    },
+    {
+      "id": "picker::regionpicker::mousereleaseevent",
+      "label": ".mouseReleaseEvent",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:59"
+    },
+    {
+      "id": "picker::regionpicker::paintevent",
+      "label": ".paintEvent",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:68"
+    },
+    {
+      "id": "file::rules",
+      "label": "rules.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py:1"
+    },
+    {
+      "id": "rules::rule",
+      "label": "Rule",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py:8"
+    },
+    {
+      "id": "rules::decision",
+      "label": "Decision",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py:15"
+    },
+    {
+      "id": "rules::classify",
+      "label": "classify",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py:43"
+    },
+    {
+      "id": "rules::_streak",
+      "label": "_streak",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py:51"
+    },
+    {
+      "id": "rules::evaluate",
+      "label": "evaluate",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py:63"
+    },
+    {
+      "id": "rules::_turnbal",
+      "label": "_turnbal",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py:73"
+    },
+    {
+      "id": "rules::_classic",
+      "label": "_classic",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py:86"
+    },
+    {
+      "id": "file::settings",
+      "label": "settings.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:1"
+    },
+    {
+      "id": "settings::_merge",
+      "label": "_merge",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:55"
+    },
+    {
+      "id": "settings::store",
+      "label": "Store",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:65"
+    },
+    {
+      "id": "settings::store::__init__",
+      "label": ".__init__",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:66"
+    },
+    {
+      "id": "settings::store::load",
+      "label": ".load",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:71"
+    },
+    {
+      "id": "settings::store::save",
+      "label": ".save",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:79"
+    },
+    {
+      "id": "settings::store::get",
+      "label": ".get",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:88"
+    },
+    {
+      "id": "settings::store::set",
+      "label": ".set",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:96"
+    },
+    {
+      "id": "settings::store::enabled",
+      "label": ".enabled",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:107"
+    },
+    {
+      "id": "settings::store::set_enabled",
+      "label": ".set_enabled",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:110"
+    },
+    {
+      "id": "file::stakes",
+      "label": "stakes.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py:1"
+    },
+    {
+      "id": "stakes::stakeprogression",
+      "label": "StakeProgression",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py:5"
+    },
+    {
+      "id": "stakes::stakeprogression::__init__",
+      "label": ".__init__",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py:6"
+    },
+    {
+      "id": "stakes::stakeprogression::amount",
+      "label": ".amount",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py:13"
+    },
+    {
+      "id": "stakes::stakeprogression::settle",
+      "label": ".settle",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py:18"
+    },
+    {
+      "id": "file::theme",
+      "label": "theme.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\theme.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\theme.py:1"
+    },
+    {
+      "id": "file::ui",
+      "label": "ui.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:1"
+    },
+    {
+      "id": "ui::bellbutton",
+      "label": "BellButton",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:42"
+    },
+    {
+      "id": "ui::bellbutton::__init__",
+      "label": ".__init__",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:45"
+    },
+    {
+      "id": "ui::bellbutton::enterevent",
+      "label": ".enterEvent",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:52"
+    },
+    {
+      "id": "ui::bellbutton::leaveevent",
+      "label": ".leaveEvent",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:57"
+    },
+    {
+      "id": "ui::bellbutton::paintevent",
+      "label": ".paintEvent",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:62"
+    },
+    {
+      "id": "ui::switch",
+      "label": "Switch",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:90"
+    },
+    {
+      "id": "ui::switch::__init__",
+      "label": ".__init__",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:93"
+    },
+    {
+      "id": "ui::switch::sizehint",
+      "label": ".sizeHint",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:99"
+    },
+    {
+      "id": "ui::switch::paintevent",
+      "label": ".paintEvent",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:102"
+    },
+    {
+      "id": "ui::dots",
+      "label": "Dots",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:120"
+    },
+    {
+      "id": "ui::dots::__init__",
+      "label": ".__init__",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:123"
+    },
+    {
+      "id": "ui::dots::append",
+      "label": ".append",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:129"
+    },
+    {
+      "id": "ui::dots::clear",
+      "label": ".clear",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:134"
+    },
+    {
+      "id": "ui::dots::paintevent",
+      "label": ".paintEvent",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:138"
+    },
+    {
+      "id": "ui::rulerow",
+      "label": "RuleRow",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:155"
+    },
+    {
+      "id": "ui::rulerow::__init__",
+      "label": ".__init__",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:158"
+    },
+    {
+      "id": "ui::calslot",
+      "label": "CalSlot",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:188"
+    },
+    {
+      "id": "ui::calslot::__init__",
+      "label": ".__init__",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:191"
+    },
+    {
+      "id": "ui::calslot::set_done",
+      "label": ".set_done",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:221"
+    },
+    {
+      "id": "ui::regionslot",
+      "label": "RegionSlot",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:232"
+    },
+    {
+      "id": "ui::regionslot::__init__",
+      "label": ".__init__",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:237"
+    },
+    {
+      "id": "ui::regionslot::set_region",
+      "label": ".set_region",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:262"
+    },
+    {
+      "id": "ui::mainwindow",
+      "label": "MainWindow",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:277"
+    },
+    {
+      "id": "ui::mainwindow::__init__",
+      "label": ".__init__",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:278"
+    },
+    {
+      "id": "ui::mainwindow::_fit_to_screen",
+      "label": "._fit_to_screen",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:298"
+    },
+    {
+      "id": "ui::mainwindow::_build",
+      "label": "._build",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:311"
+    },
+    {
+      "id": "ui::mainwindow::_rules_card",
+      "label": "._rules_card",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:352"
+    },
+    {
+      "id": "ui::mainwindow::_calibration_card",
+      "label": "._calibration_card",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:370"
+    },
+    {
+      "id": "ui::mainwindow::_start_button",
+      "label": "._start_button",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:436"
+    },
+    {
+      "id": "ui::mainwindow::_monitor",
+      "label": "._monitor",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:444"
+    },
+    {
+      "id": "ui::mainwindow::_mode_from_store",
+      "label": "._mode_from_store",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:473"
+    },
+    {
+      "id": "ui::mainwindow::_load_rules",
+      "label": "._load_rules",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:476"
+    },
+    {
+      "id": "ui::mainwindow::_on_rule_toggled",
+      "label": "._on_rule_toggled",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:489"
+    },
+    {
+      "id": "ui::mainwindow::toggle_mode",
+      "label": ".toggle_mode",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:494"
+    },
+    {
+      "id": "ui::mainwindow::_load_samples",
+      "label": "._load_samples",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:505"
+    },
+    {
+      "id": "ui::mainwindow::_save_samples",
+      "label": "._save_samples",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:525"
+    },
+    {
+      "id": "ui::mainwindow::_pick_region",
+      "label": "._pick_region",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:534"
+    },
+    {
+      "id": "ui::mainwindow::_save_region",
+      "label": "._save_region",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:548"
+    },
+    {
+      "id": "ui::mainwindow::pick_x2",
+      "label": ".pick_x2",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:575"
+    },
+    {
+      "id": "ui::mainwindow::pick_bet_button",
+      "label": ".pick_bet_button",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:578"
+    },
+    {
+      "id": "ui::mainwindow::pick_history",
+      "label": ".pick_history",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:581"
+    },
+    {
+      "id": "ui::mainwindow::pick_colors",
+      "label": ".pick_colors",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:584"
+    },
+    {
+      "id": "ui::mainwindow::pick_bet_point",
+      "label": ".pick_bet_point",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:587"
+    },
+    {
+      "id": "ui::mainwindow::_save_bet_point",
+      "label": "._save_bet_point",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:604"
+    },
+    {
+      "id": "ui::mainwindow::calibrate",
+      "label": ".calibrate",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:634"
+    },
+    {
+      "id": "ui::mainwindow::toggle_run",
+      "label": ".toggle_run",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:661"
+    },
+    {
+      "id": "ui::mainwindow::_start_run",
+      "label": "._start_run",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:667"
+    },
+    {
+      "id": "ui::mainwindow::_engine_finished",
+      "label": "._engine_finished",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:683"
+    },
+    {
+      "id": "ui::mainwindow::_stop_run",
+      "label": "._stop_run",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:695"
+    },
+    {
+      "id": "ui::mainwindow::closeevent",
+      "label": ".closeEvent",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:701"
+    },
+    {
+      "id": "ui::mainwindow::_on_reading",
+      "label": "._on_reading",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:710"
+    },
+    {
+      "id": "ui::mainwindow::_on_history",
+      "label": "._on_history",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:715"
+    },
+    {
+      "id": "ui::mainwindow::_on_result",
+      "label": "._on_result",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:722"
+    },
+    {
+      "id": "ui::mainwindow::_on_decision",
+      "label": "._on_decision",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:726"
+    },
+    {
+      "id": "ui::mainwindow::_on_message",
+      "label": "._on_message",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:731"
+    },
+    {
+      "id": "file::__init__",
+      "label": "__init__.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\__init__.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\__init__.py:1"
+    },
+    {
+      "id": "file::launch",
+      "label": "launch.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\launch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\launch.py:1"
+    },
+    {
+      "id": "launch::main",
+      "label": "main",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\launch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\launch.py:19"
+    },
+    {
+      "id": "file::main",
+      "label": "main.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\main.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\main.py:1"
+    },
+    {
+      "id": "main::main",
+      "label": "main",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\main.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\main.py:22"
+    },
+    {
+      "id": "file::qt_plugin_path",
+      "label": "qt_plugin_path.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\qt_plugin_path.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\qt_plugin_path.py:1"
+    },
+    {
+      "id": "qt_plugin_path::ensure_plugin_path",
+      "label": "ensure_plugin_path",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\qt_plugin_path.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\qt_plugin_path.py:10"
+    },
+    {
+      "id": "file::test_batch",
+      "label": "test_batch.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:1"
+    },
+    {
+      "id": "test_batch::new_store",
+      "label": "new_store",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:12"
+    },
+    {
+      "id": "test_batch::pair",
+      "label": "pair",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:16"
+    },
+    {
+      "id": "test_batch::batchtests",
+      "label": "BatchTests",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:20"
+    },
+    {
+      "id": "test_batch::batchtests::test_requires_ten_and_target_uses_baseline",
+      "label": ".test_requires_ten_and_target_uses_baseline",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:21"
+    },
+    {
+      "id": "test_batch::batchtests::test_stop_prevents_click",
+      "label": ".test_stop_prevents_click",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:30"
+    },
+    {
+      "id": "test_batch::batchtests::test_auto_cashout_failed_readback",
+      "label": ".test_auto_cashout_failed_readback",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:37"
+    },
+    {
+      "id": "test_batch::batchtests::test_overlap_duplicates_and_freeze",
+      "label": ".test_overlap_duplicates_and_freeze",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:52"
+    },
+    {
+      "id": "test_batch::batchtests::test_continuous_cycles_with_loss_double_win_reset",
+      "label": ".test_continuous_cycles_with_loss_double_win_reset",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:66"
+    },
+    {
+      "id": "test_batch::batchtests::test_base_amount_precision_and_counter_parser",
+      "label": ".test_base_amount_precision_and_counter_parser",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:117"
+    },
+    {
+      "id": "test_batch::batchtests::test_unknown_outcome_does_not_change_stake",
+      "label": ".test_unknown_outcome_does_not_change_stake",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:125"
+    },
+    {
+      "id": "test_batch::batchtests::test_restart_counts_only_fresh_observations",
+      "label": ".test_restart_counts_only_fresh_observations",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:136"
+    },
+    {
+      "id": "test_batch::batchtests::test_unconfirmed_or_ambiguous_bet_never_doubles_or_reenters",
+      "label": ".test_unconfirmed_or_ambiguous_bet_never_doubles_or_reenters",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:148"
+    },
+    {
+      "id": "file::calib",
+      "label": "calib.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\calib.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\calib.py:1"
+    },
+    {
+      "id": "file::capapp",
+      "label": "capapp.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\capapp.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\capapp.py:1"
+    },
+    {
+      "id": "capapp::find_hwnd",
+      "label": "find_hwnd",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\capapp.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\capapp.py:7"
+    },
+    {
+      "id": "capapp::bih",
+      "label": "BIH",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\capapp.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\capapp.py:28"
+    },
+    {
+      "id": "file::crop",
+      "label": "crop.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\crop.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\crop.py:1"
+    },
+    {
+      "id": "file::crop2",
+      "label": "crop2.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\crop2.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\crop2.py:1"
+    },
+    {
+      "id": "file::dbg",
+      "label": "dbg.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\dbg.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\dbg.py:1"
+    },
+    {
+      "id": "file::dbg2",
+      "label": "dbg2.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\dbg2.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\dbg2.py:1"
+    },
+    {
+      "id": "file::fullcap",
+      "label": "fullcap.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\fullcap.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\fullcap.py:1"
+    },
+    {
+      "id": "file::monitor",
+      "label": "monitor.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\monitor.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\monitor.py:1"
+    },
+    {
+      "id": "monitor::find_hwnd",
+      "label": "find_hwnd",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\monitor.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\monitor.py:10"
+    },
+    {
+      "id": "monitor::grab_window",
+      "label": "grab_window",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\monitor.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\monitor.py:25"
+    },
+    {
+      "id": "file::oldcolors",
+      "label": "oldcolors.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\oldcolors.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\oldcolors.py:1"
+    },
+    {
+      "id": "file::pw",
+      "label": "pw.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\pw.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\pw.py:1"
+    },
+    {
+      "id": "pw::enum_windows",
+      "label": "enum_windows",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\pw.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\pw.py:8"
+    },
+    {
+      "id": "pw::bitmapinfoheader",
+      "label": "BITMAPINFOHEADER",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\pw.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\pw.py:34"
+    },
+    {
+      "id": "file::testcharts",
+      "label": "testcharts.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\testcharts.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\testcharts.py:1"
+    },
+    {
+      "id": "file::upd",
+      "label": "upd.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\upd.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\upd.py:1"
+    },
+    {
+      "id": "file::wininfo",
+      "label": "wininfo.py",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\wininfo.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\wininfo.py:1"
+    },
+    {
+      "id": "wininfo::enum_windows",
+      "label": "enum_windows",
+      "fileType": "code",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\wininfo.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\wininfo.py:3"
+    }
+  ],
+  "edges": [
+    {
+      "source": "file::batch",
+      "target": "batch::batch",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py:7",
+      "weight": 1
+    },
+    {
+      "source": "batch::batch",
+      "target": "batch::batch::__init__",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py:8",
+      "weight": 1
+    },
+    {
+      "source": "batch::batch",
+      "target": "batch::batch::observe",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py:14",
+      "weight": 1
+    },
+    {
+      "source": "batch::batch",
+      "target": "batch::batch::prepare",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py:36",
+      "weight": 1
+    },
+    {
+      "source": "batch::batch",
+      "target": "batch::batch::restart",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py:50",
+      "weight": 1
+    },
+    {
+      "source": "batch::batch",
+      "target": "batch::batch::done",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py:57",
+      "weight": 1
+    },
+    {
+      "source": "batch::batch",
+      "target": "batch::batch::next",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\batch.py:61",
+      "weight": 1
+    },
+    {
+      "source": "file::capture",
+      "target": "capture::to_box",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py:12",
+      "weight": 1
+    },
+    {
+      "source": "file::capture",
+      "target": "capture::monitor_local",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py:30",
+      "weight": 1
+    },
+    {
+      "source": "file::capture",
+      "target": "capture::to_absolute",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py:44",
+      "weight": 1
+    },
+    {
+      "source": "file::capture",
+      "target": "capture::grabber",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py:55",
+      "weight": 1
+    },
+    {
+      "source": "capture::grabber",
+      "target": "capture::grabber::__init__",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py:58",
+      "weight": 1
+    },
+    {
+      "source": "capture::grabber",
+      "target": "capture::grabber::sct",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py:62",
+      "weight": 1
+    },
+    {
+      "source": "capture::grabber",
+      "target": "capture::grabber::monitors",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py:69",
+      "weight": 1
+    },
+    {
+      "source": "capture::grabber",
+      "target": "capture::grabber::grab",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\capture.py:72",
+      "weight": 1
+    },
+    {
+      "source": "file::charts",
+      "target": "charts::same",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py:17",
+      "weight": 1
+    },
+    {
+      "source": "file::charts",
+      "target": "charts::align_pairs",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py:22",
+      "weight": 1
+    },
+    {
+      "source": "file::charts",
+      "target": "charts::sync_history",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py:31",
+      "weight": 1
+    },
+    {
+      "source": "file::charts",
+      "target": "charts::_masks",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py:54",
+      "weight": 1
+    },
+    {
+      "source": "file::charts",
+      "target": "charts::_color_at",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py:65",
+      "weight": 1
+    },
+    {
+      "source": "file::charts",
+      "target": "charts::colors_in_cells",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py:74",
+      "weight": 1
+    },
+    {
+      "source": "file::charts",
+      "target": "charts::_band_colors",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\charts.py:112",
+      "weight": 1
+    },
+    {
+      "source": "file::clicker",
+      "target": "clicker::point",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\clicker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\clicker.py:18",
+      "weight": 1
+    },
+    {
+      "source": "file::clicker",
+      "target": "clicker::click_point",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\clicker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\clicker.py:22",
+      "weight": 1
+    },
+    {
+      "source": "file::clicker",
+      "target": "clicker::set_numeric_value",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\clicker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\clicker.py:37",
+      "weight": 1
+    },
+    {
+      "source": "file::engine",
+      "target": "engine::_thumb",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:29",
+      "weight": 1
+    },
+    {
+      "source": "file::engine",
+      "target": "engine::_score",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:34",
+      "weight": 1
+    },
+    {
+      "source": "file::engine",
+      "target": "engine::engine",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:40",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::__init__",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:47",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::stop",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:57",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::_load_templates",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:61",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::_match_state",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:78",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::_match_bet_button",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:92",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::_read_charts",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:117",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::_enabled",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:141",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::_thresholds",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:144",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::_button_region",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:149",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::_click",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:152",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::_record",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:171",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::_set_cashout",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:176",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::_read_region_text",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:189",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::_read_counts",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:197",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::_read_amount",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:208",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::_start_stakes",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:211",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::_set_amount",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:223",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::run",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:241",
+      "weight": 1
+    },
+    {
+      "source": "engine::engine",
+      "target": "engine::engine::_run_batch",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\engine.py:248",
+      "weight": 1
+    },
+    {
+      "source": "file::ocr",
+      "target": "ocr::parse_amount",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:12",
+      "weight": 1
+    },
+    {
+      "source": "file::ocr",
+      "target": "ocr::parse_bet_counts",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:24",
+      "weight": 1
+    },
+    {
+      "source": "file::ocr",
+      "target": "ocr::parse_multiplier",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:32",
+      "weight": 1
+    },
+    {
+      "source": "file::ocr",
+      "target": "ocr::parse_result_multiplier",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:47",
+      "weight": 1
+    },
+    {
+      "source": "file::ocr",
+      "target": "ocr::parse_multipliers",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:66",
+      "weight": 1
+    },
+    {
+      "source": "file::ocr",
+      "target": "ocr::text_state",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:80",
+      "weight": 1
+    },
+    {
+      "source": "file::ocr",
+      "target": "ocr::reader",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:91",
+      "weight": 1
+    },
+    {
+      "source": "ocr::reader",
+      "target": "ocr::reader::__init__",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:94",
+      "weight": 1
+    },
+    {
+      "source": "ocr::reader",
+      "target": "ocr::reader::read",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:99",
+      "weight": 1
+    },
+    {
+      "source": "file::ocr",
+      "target": "ocr::_detection_texts",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ocr.py:131",
+      "weight": 1
+    },
+    {
+      "source": "file::picker",
+      "target": "picker::span",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:11",
+      "weight": 1
+    },
+    {
+      "source": "file::picker",
+      "target": "picker::virtual_geometry",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:18",
+      "weight": 1
+    },
+    {
+      "source": "file::picker",
+      "target": "picker::regionpicker",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:28",
+      "weight": 1
+    },
+    {
+      "source": "picker::regionpicker",
+      "target": "picker::regionpicker::__init__",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:31",
+      "weight": 1
+    },
+    {
+      "source": "picker::regionpicker",
+      "target": "picker::regionpicker::keypressevent",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:42",
+      "weight": 1
+    },
+    {
+      "source": "picker::regionpicker",
+      "target": "picker::regionpicker::mousepressevent",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:48",
+      "weight": 1
+    },
+    {
+      "source": "picker::regionpicker",
+      "target": "picker::regionpicker::mousemoveevent",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:54",
+      "weight": 1
+    },
+    {
+      "source": "picker::regionpicker",
+      "target": "picker::regionpicker::mousereleaseevent",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:59",
+      "weight": 1
+    },
+    {
+      "source": "picker::regionpicker",
+      "target": "picker::regionpicker::paintevent",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\picker.py:68",
+      "weight": 1
+    },
+    {
+      "source": "file::rules",
+      "target": "rules::rule",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py:8",
+      "weight": 1
+    },
+    {
+      "source": "file::rules",
+      "target": "rules::decision",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py:15",
+      "weight": 1
+    },
+    {
+      "source": "file::rules",
+      "target": "rules::classify",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py:43",
+      "weight": 1
+    },
+    {
+      "source": "file::rules",
+      "target": "rules::_streak",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py:51",
+      "weight": 1
+    },
+    {
+      "source": "file::rules",
+      "target": "rules::evaluate",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py:63",
+      "weight": 1
+    },
+    {
+      "source": "file::rules",
+      "target": "rules::_turnbal",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py:73",
+      "weight": 1
+    },
+    {
+      "source": "file::rules",
+      "target": "rules::_classic",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\rules.py:86",
+      "weight": 1
+    },
+    {
+      "source": "file::settings",
+      "target": "settings::_merge",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:55",
+      "weight": 1
+    },
+    {
+      "source": "file::settings",
+      "target": "settings::store",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:65",
+      "weight": 1
+    },
+    {
+      "source": "settings::store",
+      "target": "settings::store::__init__",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:66",
+      "weight": 1
+    },
+    {
+      "source": "settings::store",
+      "target": "settings::store::load",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:71",
+      "weight": 1
+    },
+    {
+      "source": "settings::store",
+      "target": "settings::store::save",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:79",
+      "weight": 1
+    },
+    {
+      "source": "settings::store",
+      "target": "settings::store::get",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:88",
+      "weight": 1
+    },
+    {
+      "source": "settings::store",
+      "target": "settings::store::set",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:96",
+      "weight": 1
+    },
+    {
+      "source": "settings::store",
+      "target": "settings::store::enabled",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:107",
+      "weight": 1
+    },
+    {
+      "source": "settings::store",
+      "target": "settings::store::set_enabled",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\settings.py:110",
+      "weight": 1
+    },
+    {
+      "source": "file::stakes",
+      "target": "stakes::stakeprogression",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py:5",
+      "weight": 1
+    },
+    {
+      "source": "stakes::stakeprogression",
+      "target": "stakes::stakeprogression::__init__",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py:6",
+      "weight": 1
+    },
+    {
+      "source": "stakes::stakeprogression",
+      "target": "stakes::stakeprogression::amount",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py:13",
+      "weight": 1
+    },
+    {
+      "source": "stakes::stakeprogression",
+      "target": "stakes::stakeprogression::settle",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\stakes.py:18",
+      "weight": 1
+    },
+    {
+      "source": "file::ui",
+      "target": "ui::bellbutton",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:42",
+      "weight": 1
+    },
+    {
+      "source": "ui::bellbutton",
+      "target": "ui::bellbutton::__init__",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:45",
+      "weight": 1
+    },
+    {
+      "source": "ui::bellbutton",
+      "target": "ui::bellbutton::enterevent",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:52",
+      "weight": 1
+    },
+    {
+      "source": "ui::bellbutton",
+      "target": "ui::bellbutton::leaveevent",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:57",
+      "weight": 1
+    },
+    {
+      "source": "ui::bellbutton",
+      "target": "ui::bellbutton::paintevent",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:62",
+      "weight": 1
+    },
+    {
+      "source": "file::ui",
+      "target": "ui::switch",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:90",
+      "weight": 1
+    },
+    {
+      "source": "ui::switch",
+      "target": "ui::switch::__init__",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:93",
+      "weight": 1
+    },
+    {
+      "source": "ui::switch",
+      "target": "ui::switch::sizehint",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:99",
+      "weight": 1
+    },
+    {
+      "source": "ui::switch",
+      "target": "ui::switch::paintevent",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:102",
+      "weight": 1
+    },
+    {
+      "source": "file::ui",
+      "target": "ui::dots",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:120",
+      "weight": 1
+    },
+    {
+      "source": "ui::dots",
+      "target": "ui::dots::__init__",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:123",
+      "weight": 1
+    },
+    {
+      "source": "ui::dots",
+      "target": "ui::dots::append",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:129",
+      "weight": 1
+    },
+    {
+      "source": "ui::dots",
+      "target": "ui::dots::clear",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:134",
+      "weight": 1
+    },
+    {
+      "source": "ui::dots",
+      "target": "ui::dots::paintevent",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:138",
+      "weight": 1
+    },
+    {
+      "source": "file::ui",
+      "target": "ui::rulerow",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:155",
+      "weight": 1
+    },
+    {
+      "source": "ui::rulerow",
+      "target": "ui::rulerow::__init__",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:158",
+      "weight": 1
+    },
+    {
+      "source": "file::ui",
+      "target": "ui::calslot",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:188",
+      "weight": 1
+    },
+    {
+      "source": "ui::calslot",
+      "target": "ui::calslot::__init__",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:191",
+      "weight": 1
+    },
+    {
+      "source": "ui::calslot",
+      "target": "ui::calslot::set_done",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:221",
+      "weight": 1
+    },
+    {
+      "source": "file::ui",
+      "target": "ui::regionslot",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:232",
+      "weight": 1
+    },
+    {
+      "source": "ui::regionslot",
+      "target": "ui::regionslot::__init__",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:237",
+      "weight": 1
+    },
+    {
+      "source": "ui::regionslot",
+      "target": "ui::regionslot::set_region",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:262",
+      "weight": 1
+    },
+    {
+      "source": "file::ui",
+      "target": "ui::mainwindow",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:277",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::__init__",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:278",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_fit_to_screen",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:298",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_build",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:311",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_rules_card",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:352",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_calibration_card",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:370",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_start_button",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:436",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_monitor",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:444",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_mode_from_store",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:473",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_load_rules",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:476",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_on_rule_toggled",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:489",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::toggle_mode",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:494",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_load_samples",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:505",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_save_samples",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:525",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_pick_region",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:534",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_save_region",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:548",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::pick_x2",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:575",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::pick_bet_button",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:578",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::pick_history",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:581",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::pick_colors",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:584",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::pick_bet_point",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:587",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_save_bet_point",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:604",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::calibrate",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:634",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::toggle_run",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:661",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_start_run",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:667",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_engine_finished",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:683",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_stop_run",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:695",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::closeevent",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:701",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_on_reading",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:710",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_on_history",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:715",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_on_result",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:722",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_on_decision",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:726",
+      "weight": 1
+    },
+    {
+      "source": "ui::mainwindow",
+      "target": "ui::mainwindow::_on_message",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\cw\\ui.py:731",
+      "weight": 1
+    },
+    {
+      "source": "file::launch",
+      "target": "launch::main",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\launch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\launch.py:19",
+      "weight": 1
+    },
+    {
+      "source": "file::main",
+      "target": "main::main",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\main.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\main.py:22",
+      "weight": 1
+    },
+    {
+      "source": "file::qt_plugin_path",
+      "target": "qt_plugin_path::ensure_plugin_path",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\qt_plugin_path.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\qt_plugin_path.py:10",
+      "weight": 1
+    },
+    {
+      "source": "file::test_batch",
+      "target": "test_batch::new_store",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:12",
+      "weight": 1
+    },
+    {
+      "source": "file::test_batch",
+      "target": "test_batch::pair",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:16",
+      "weight": 1
+    },
+    {
+      "source": "file::test_batch",
+      "target": "test_batch::batchtests",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:20",
+      "weight": 1
+    },
+    {
+      "source": "test_batch::batchtests",
+      "target": "test_batch::batchtests::test_requires_ten_and_target_uses_baseline",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:21",
+      "weight": 1
+    },
+    {
+      "source": "test_batch::batchtests",
+      "target": "test_batch::batchtests::test_stop_prevents_click",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:30",
+      "weight": 1
+    },
+    {
+      "source": "test_batch::batchtests",
+      "target": "test_batch::batchtests::test_auto_cashout_failed_readback",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:37",
+      "weight": 1
+    },
+    {
+      "source": "test_batch::batchtests",
+      "target": "test_batch::batchtests::test_overlap_duplicates_and_freeze",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:52",
+      "weight": 1
+    },
+    {
+      "source": "test_batch::batchtests",
+      "target": "test_batch::batchtests::test_continuous_cycles_with_loss_double_win_reset",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:66",
+      "weight": 1
+    },
+    {
+      "source": "test_batch::batchtests",
+      "target": "test_batch::batchtests::test_base_amount_precision_and_counter_parser",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:117",
+      "weight": 1
+    },
+    {
+      "source": "test_batch::batchtests",
+      "target": "test_batch::batchtests::test_unknown_outcome_does_not_change_stake",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:125",
+      "weight": 1
+    },
+    {
+      "source": "test_batch::batchtests",
+      "target": "test_batch::batchtests::test_restart_counts_only_fresh_observations",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:136",
+      "weight": 1
+    },
+    {
+      "source": "test_batch::batchtests",
+      "target": "test_batch::batchtests::test_unconfirmed_or_ambiguous_bet_never_doubles_or_reenters",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tests\\test_batch.py:148",
+      "weight": 1
+    },
+    {
+      "source": "file::capapp",
+      "target": "capapp::find_hwnd",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\capapp.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\capapp.py:7",
+      "weight": 1
+    },
+    {
+      "source": "file::capapp",
+      "target": "capapp::bih",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\capapp.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\capapp.py:28",
+      "weight": 1
+    },
+    {
+      "source": "file::monitor",
+      "target": "monitor::find_hwnd",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\monitor.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\monitor.py:10",
+      "weight": 1
+    },
+    {
+      "source": "file::monitor",
+      "target": "monitor::grab_window",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\monitor.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\monitor.py:25",
+      "weight": 1
+    },
+    {
+      "source": "file::pw",
+      "target": "pw::enum_windows",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\pw.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\pw.py:8",
+      "weight": 1
+    },
+    {
+      "source": "file::pw",
+      "target": "pw::bitmapinfoheader",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\pw.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\pw.py:34",
+      "weight": 1
+    },
+    {
+      "source": "file::wininfo",
+      "target": "wininfo::enum_windows",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "sourceFile": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\wininfo.py",
+      "sourceLocation": "F:\\CRASH WATCHER1 (CODERABIT,AI VERSION)\\WITHOUT LLM\\tmp_scratch\\wininfo.py:3",
+      "weight": 1
+    }
+  ],
+  "metadata": {
+    "files": 55,
+    "nodes": 193,
+    "edges": 163,
+    "builtAt": "2026-12-05T23:04:16.307Z"
+  }
+}

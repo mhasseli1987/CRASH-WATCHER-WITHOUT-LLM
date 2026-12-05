@@ -1,0 +1,141 @@
+{
+  "result_region": {
+    "monitor": 1,
+    "x": 400,
+    "y": 420,
+    "width": 260,
+    "height": 70
+  },
+  "bet_points": {
+    "red": [
+      338,
+      858
+    ],
+    "green": [
+      552,
+      858
+    ],
+    "yellow": [
+      765,
+      858
+    ]
+  },
+  "bet_point_monitor": 1,
+  "x2_region": {
+    "monitor": 1,
+    "x": 742,
+    "y": 755,
+    "width": 124,
+    "height": 35
+  },
+  "bet_button_region": {
+    "monitor": 1,
+    "x": 410,
+    "y": 729,
+    "width": 284,
+    "height": 53
+  },
+  "history_region": {
+    "monitor": 1,
+    "x": 350,
+    "y": 294,
+    "width": 430,
+    "height": 15
+  },
+  "colors_region": {
+    "monitor": 1,
+    "x": 853,
+    "y": 315,
+    "width": 359,
+    "height": 134
+  },
+  "history_count": 6,
+  "history_newest_first": false,
+  "bot_mode": "turnbal",
+  "thresholds": {
+    "red": 2.0,
+    "yellow": 10.0
+  },
+  "cashout_target": 1.9,
+  "min_gap": 2,
+  "max_streak": 3,
+  "interval_ms": 250,
+  "live_bets": true,
+  "click_restore_cursor": true,
+  "rules": {
+    "turnbal": {
+      "red": true,
+      "green": true,
+      "yellow": true,
+      "pair_flip": true,
+      "cashout": true
+    },
+    "classic": {
+      "pair_flip": true,
+      "row_signal": true,
+      "streak_signal": true,
+      "value_bet": true,
+      "cashout": true
+    }
+  },
+  "classic_bet_point": [
+    552,
+    755
+  ],
+  "classic_auto_cashout_region": {
+    "monitor": 1,
+    "x": 571,
+    "y": 868,
+    "width": 297,
+    "height": 42
+  },
+  "mode_regions": {
+    "turnbal": {
+      "bet_button_region": {
+        "monitor": 1,
+        "x": 236,
+        "y": 837,
+        "width": 204,
+        "height": 44
+      },
+      "amount_region": {
+        "monitor": 1,
+        "x": 252,
+        "y": 760,
+        "width": 350,
+        "height": 24
+      },
+      "bet_stats_region": {
+        "monitor": 1,
+        "x": 906,
+        "y": 845,
+        "width": 257,
+        "height": 40
+      }
+    },
+    "classic": {
+      "bet_button_region": {
+        "monitor": 1,
+        "x": 410,
+        "y": 729,
+        "width": 284,
+        "height": 53
+      },
+      "amount_region": {
+        "monitor": 1,
+        "x": 268,
+        "y": 877,
+        "width": 130,
+        "height": 25
+      },
+      "bet_stats_region": {
+        "monitor": 1,
+        "x": 906,
+        "y": 845,
+        "width": 257,
+        "height": 40
+      }
+    }
+  },
+  "base_stakes": {}
+}

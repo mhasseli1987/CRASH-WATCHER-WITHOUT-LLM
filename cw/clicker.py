@@ -32,3 +32,20 @@ def click_point(x: int, y: int, restore: bool = True, gap: float = 0.03) -> None
     if restore:
         time.sleep(gap)
         user32.SetCursorPos(old.x, old.y)
+
+
+def set_numeric_value(x: int, y: int, value) -> None:
+    """Focus a numeric input and replace its contents (user-started runtime)."""
+    click_point(x, y)
+    def key(vk, up=False):
+        user32.keybd_event(vk, 0, 0x0002 if up else 0, 0)
+    key(0x11)
+    key(0x41)
+    key(0x41, True)
+    key(0x11, True)
+    for char in format(value, 'f'):
+        vk = 0xBE if char == '.' else ord(char)
+        key(vk)
+        key(vk, True)
+    key(0x09)
+    key(0x09, True)

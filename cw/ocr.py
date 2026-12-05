@@ -2,10 +2,31 @@
 from __future__ import annotations
 
 import re
+from decimal import Decimal, InvalidOperation
 
 import numpy as np
 
 NUMBER = re.compile(r"(\d+(?:[.,]\d+)?)")
+
+
+def parse_amount(text):
+    """Read an isolated amount input without rounding fractional stakes."""
+    tokens = NUMBER.findall(str(text or ''))
+    if len(tokens) != 1:
+        return None
+    try:
+        value = Decimal(tokens[0].replace(',', '.'))
+    except InvalidOperation:
+        return None
+    return value if value.is_finite() and value > 0 else None
+
+
+def parse_bet_counts(text):
+    """Personal Live Stats counters; require both labels, including zero."""
+    text = str(text or '').lower()
+    win = re.search(r'\bwin\s*[:：]?\s*(\d+)\b', text)
+    loss = re.search(r'\blose\s*[:：]?\s*(\d+)\b', text)
+    return (int(win[1]), int(loss[1])) if win and loss else None
 
 
 def parse_multiplier(text: str):
@@ -21,6 +42,25 @@ def parse_multiplier(text: str):
         if 1.0 <= value <= 10000.0:
             return value
     return None
+
+
+def parse_result_multiplier(text: str):
+    """Read a single multiplier from a tightly cropped result area.
+
+    OCR sometimes drops or corrupts the multiplication sign on this screen.
+    Reject ambiguous text containing more than one number.
+    """
+    value = parse_multiplier(text)
+    if value is not None:
+        return value
+    numbers = NUMBER.findall(str(text or ""))
+    if len(numbers) != 1:
+        return None
+    try:
+        value = float(numbers[0].replace(",", "."))
+    except ValueError:
+        return None
+    return value if 1.0 <= value <= 10000.0 else None
 
 
 def parse_multipliers(text: str, limit: int = 6):

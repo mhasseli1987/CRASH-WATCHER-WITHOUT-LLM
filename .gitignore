@@ -4,5 +4,6 @@ settings.json
 settings.backup*.json
 calibration/
 startup.log
+session-events.jsonl
 .freebuff/
 .cloud-attachments/

@@ -73,4 +73,5 @@ class Grabber:
         box = to_box(region, self.monitors())
         shot = self.sct.grab(box)
         frame = np.asarray(shot)
-        return frame[:, :, :3][:, :, ::-1].copy()
+        # MSS returns BGRA; OpenCV and the color detector expect BGR.
+        return frame[:, :, :3].copy()

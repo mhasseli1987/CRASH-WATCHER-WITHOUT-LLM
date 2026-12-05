@@ -1,0 +1,62 @@
+"""Ten observed results followed by a fixed five-round plan."""
+from __future__ import annotations
+
+from .rules import Decision, evaluate
+
+
+class Batch:
+    def __init__(self):
+        self.samples = []
+        self.previous = []
+        self.plan = ()
+        self.completed = 0
+
+    def observe(self, pairs):
+        """Merge overlapping history windows; never count repeated screenshots."""
+        pairs = list(pairs)
+        if not pairs:
+            return []
+        if not self.previous:
+            fresh = pairs
+        else:
+            overlap = 0
+            for size in range(min(len(self.previous), len(pairs)), 1, -1):
+                if all(abs(a[0] - b[0]) < .011
+                       for a, b in zip(self.previous[-size:], pairs[:size])):
+                    overlap = size
+                    break
+            if not overlap:
+                return []  # Ambiguous OCR or a gap: do not fabricate observations.
+            fresh = pairs[overlap:]
+        self.previous = pairs
+        if not self.plan:
+            self.samples.extend(fresh[:max(0, 10 - len(self.samples))])
+        return fresh
+
+    def prepare(self, mode, enabled, target):
+        if len(self.samples) < 10 or self.plan:
+            return
+        # Descriptive heuristic, capped by the configured exit target.
+        if mode == 'classic':
+            target = round(max(1.10, min(float(target), sorted(v for v, _ in self.samples)[3])), 2)
+        decision = evaluate(mode, self.samples, enabled, target)
+        if decision is None:
+            counts = {c: sum(color == c for _, color in self.samples)
+                      for c in ('red', 'green', 'yellow')}
+            color = max(counts, key=counts.get)
+            decision = Decision('فراوان‌ترین رنگ در ۱۰ نتیجه', color, target)
+        self.plan = (decision,) * 5
+
+    def restart(self):
+        """Keep the history watermark; collect ten new results next cycle."""
+        self.samples = []
+        self.plan = ()
+        self.completed = 0
+
+    @property
+    def done(self):
+        return self.completed >= 5
+
+    @property
+    def next(self):
+        return self.plan[self.completed] if self.plan and not self.done else None
