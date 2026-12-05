@@ -1,0 +1,590 @@
+"""پنجرهٔ اصلی: زنگوله برای تغییر حالت، قانون‌ها، کالیبراسیون و START/STOP."""
+from __future__ import annotations
+
+import json
+
+import cv2
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import (
+    QAbstractButton,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
+
+from . import theme
+from .capture import Grabber
+from .engine import Engine
+from .ocr import Reader, parse_multiplier
+from .picker import RegionPicker
+from .rules import RULES
+from .settings import ROOT, Store
+
+CAL_DIR = ROOT / "calibration"
+SAMPLES = CAL_DIR / "samples.json"
+SLOTS = (("normal", "در حال اجرا"), ("bang", "BANG"), ("won", "YOU WON"))
+SLOT_NAMES = dict(SLOTS)
+X2_NAME = "x2 -- /2"
+STATE_TEXT = {"run": "در حال اجرا", "bang": "BANG", "won": "YOU WON"}
+COLOR_DOT = {"red": theme.RED, "green": theme.GREEN, "yellow": theme.YELLOW}
+COLOR_FA = {"red": "قرمز", "green": "سبز", "yellow": "زرد"}
+
+
+class BellButton(QAbstractButton):
+    """زنگولهٔ زرشکی؛ کلیک روی آن حالت را عوض می‌کند."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedSize(56, 56)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setToolTip("تغییر حالت: ترن‌بال / کلاسیک")
+        self._hover = False
+
+    def enterEvent(self, event):  # noqa: N802
+        self._hover = True
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):  # noqa: N802
+        self._hover = False
+        self.update()
+        super().leaveEvent(event)
+
+    def paintEvent(self, event):  # noqa: N802
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        cx = self.width() / 2.0
+        cy = self.height() / 2.0
+        fill = QColor(theme.MAROON_SOFT if self._hover else theme.MAROON)
+        edge = QColor(theme.WHITE)
+
+        body = QPainterPath()
+        body.moveTo(cx - 9.0, cy - 7.0)
+        body.arcTo(QRectF(cx - 9.0, cy - 16.0, 18.0, 18.0), 180.0, -180.0)
+        body.lineTo(cx + 13.0, cy + 8.0)
+        body.lineTo(cx - 13.0, cy + 8.0)
+        body.closeSubpath()
+
+        painter.setPen(QPen(edge, 1.5))
+        painter.setBrush(fill)
+        painter.drawPath(body)
+
+        painter.setBrush(fill)
+        painter.drawEllipse(QRectF(cx - 2.4, cy - 22.5, 4.8, 5.0))
+
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(fill)
+        painter.drawEllipse(QRectF(cx - 2.6, cy + 9.0, 5.2, 5.2))
+        painter.end()
+
+
+class Switch(QAbstractButton):
+    """کلید روشن/خاموش هر قانون."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setCheckable(True)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFixedSize(52, 28)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        return QSize(52, 28)
+
+    def paintEvent(self, event):  # noqa: N802
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        rect = QRectF(self.rect()).adjusted(1.0, 3.0, -1.0, -3.0)
+        radius = rect.height() / 2.0
+        track = QColor(theme.MAROON) if self.isChecked() else QColor("#2B171C")
+        painter.setPen(QPen(QColor(theme.MAROON_LINE), 1.0))
+        painter.setBrush(track)
+        painter.drawRoundedRect(rect, radius, radius)
+
+        knob = rect.height() - 6.0
+        x = rect.right() - knob - 3.0 if self.isChecked() else rect.left() + 3.0
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor(theme.WHITE))
+        painter.drawEllipse(QRectF(x, rect.top() + 3.0, knob, knob))
+        painter.end()
+
+
+class Dots(QWidget):
+    """نوار نتایج اخیر."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._items: list[str] = []
+        self.setFixedHeight(18)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+
+    def append(self, color: str) -> None:
+        self._items.append(color)
+        del self._items[:-18]
+        self.update()
+
+    def clear(self) -> None:
+        self._items.clear()
+        self.update()
+
+    def paintEvent(self, event):  # noqa: N802
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        size = 12.0
+        gap = 6.0
+        x = self.width() - size
+        y = (self.height() - size) / 2.0
+        for color in reversed(self._items):
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(COLOR_DOT.get(color, theme.MUTED)))
+            painter.drawEllipse(QRectF(x, y, size, size))
+            x -= size + gap
+            if x < -size:
+                break
+        painter.end()
+
+
+class RuleRow(QWidget):
+    toggled = Signal(str, bool)
+
+    def __init__(self, index: int, rule, checked: bool, parent=None):
+        super().__init__(parent)
+        self.rule = rule
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(10, 8, 10, 8)
+        outer.setSpacing(10)
+
+        number = QLabel(f"{index:02d}")
+        number.setObjectName("rowIndex")
+        number.setFixedWidth(22)
+        number.setAlignment(Qt.AlignCenter)
+
+        title = QLabel(rule.title)
+        title.setObjectName("ruleName")
+        hint = QLabel(rule.hint)
+        hint.setObjectName("ruleHint")
+        text = QVBoxLayout()
+        text.setSpacing(2)
+        text.addWidget(title)
+        text.addWidget(hint)
+
+        self.switch = Switch()
+        self.switch.setChecked(checked)
+        self.switch.toggled.connect(lambda on: self.toggled.emit(self.rule.key, on))
+
+        outer.addWidget(number)
+        outer.addLayout(text, 1)
+        outer.addWidget(self.switch)
+
+
+class CalSlot(QFrame):
+    requested = Signal(str)
+
+    def __init__(self, key: str, name: str, parent=None):
+        super().__init__(parent)
+        self.key = key
+        self.setObjectName("calSlot")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 9, 10, 9)
+        layout.setSpacing(6)
+
+        head = QHBoxLayout()
+        head.setSpacing(6)
+        self.tick = QLabel("○")
+        self.tick.setObjectName("calTick")
+        caption = QLabel(name)
+        caption.setObjectName("calName")
+        head.addWidget(self.tick)
+        head.addWidget(caption, 1)
+
+        self.value = QLabel("—")
+        self.value.setObjectName("calValue")
+        self.value.setWordWrap(True)
+
+        self.button = QPushButton("کالیبره")
+        self.button.setObjectName("calButton")
+        self.button.setCursor(Qt.PointingHandCursor)
+        self.button.clicked.connect(lambda: self.requested.emit(self.key))
+
+        layout.addLayout(head)
+        layout.addWidget(self.value)
+        layout.addWidget(self.button)
+
+    def set_done(self, done: bool, value=None) -> None:
+        self.tick.setText("✓" if done else "○")
+        self.tick.setProperty("done", "true" if done else "false")
+        self.tick.style().unpolish(self.tick)
+        self.tick.style().polish(self.tick)
+        if value:
+            self.value.setText(f"ضریب {value:.2f}")
+        else:
+            self.value.setText("ذخیره شد" if done else "—")
+
+
+class RegionSlot(QFrame):
+    """یک ردیف برای انتخاب جای دکمه‌های x2 و /2."""
+
+    requested = Signal()
+
+    def __init__(self, name: str, parent=None):
+        super().__init__(parent)
+        self.setObjectName("calSlot")
+        row = QHBoxLayout(self)
+        row.setContentsMargins(10, 8, 10, 8)
+        row.setSpacing(8)
+
+        self.tick = QLabel("○")
+        self.tick.setObjectName("calTick")
+        title = QLabel(name)
+        title.setObjectName("calName")
+        self.value = QLabel("انتخاب نشده")
+        self.value.setObjectName("calValue")
+
+        self.button = QPushButton("انتخاب جا")
+        self.button.setObjectName("calButton")
+        self.button.setCursor(Qt.PointingHandCursor)
+        self.button.clicked.connect(self.requested.emit)
+
+        row.addWidget(self.tick)
+        row.addWidget(title)
+        row.addWidget(self.value, 1)
+        row.addWidget(self.button)
+
+    def set_region(self, region) -> None:
+        saved = bool(region and int(region.get("width") or 0) > 0)
+        self.tick.setText("✓" if saved else "○")
+        self.tick.setProperty("done", "true" if saved else "false")
+        self.tick.style().unpolish(self.tick)
+        self.tick.style().polish(self.tick)
+        if saved:
+            self.value.setText(
+                f"{int(region['width'])}×{int(region['height'])} @ "
+                f"{int(region['x'])},{int(region['y'])}"
+            )
+        else:
+            self.value.setText("انتخاب نشده")
+
+
+class MainWindow(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.store = Store()
+        self.mode = self._mode_from_store()
+        self.engine = None
+        self.reader = None
+        self.picker = None
+        self.grabber = Grabber()
+
+        self.setObjectName("root")
+        self.setWindowTitle("Crash Watcher")
+        self.setLayoutDirection(Qt.RightToLeft)
+        self.setMinimumSize(400, 420)
+        self._fit_to_screen()
+
+        self._build()
+        self._load_rules()
+        self._load_samples()
+
+    # ── ساخت پنجره ───────────────────────────────────────────────────────
+    def _fit_to_screen(self) -> None:
+        """اندازهٔ پنجره را با صفحهٔ جاری هماهنگ می‌کند تا روی نمایشگر کوچک هم جا شود."""
+        screen = QGuiApplication.primaryScreen()
+        avail = screen.availableGeometry() if screen is not None else None
+        width, height = 470, 830
+        if avail is not None:
+            width = max(400, min(470, avail.width() - 40))
+            height = max(420, min(830, avail.height() - 80))
+        self.resize(width, height)
+
+    def _build(self) -> None:
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        body = QWidget()
+        body.setObjectName("body")
+        outer_layout = QVBoxLayout(body)
+        outer_layout.setContentsMargins(18, 16, 18, 16)
+        outer_layout.setSpacing(12)
+
+        head = QHBoxLayout()
+        head.setSpacing(12)
+        self.bell = BellButton()
+        self.bell.clicked.connect(self.toggle_mode)
+        self.mode_title = QLabel("TURNBAL")
+        self.mode_title.setObjectName("modeTitle")
+        self.mode_hint = QLabel("برای تغییر حالت روی زنگوله بزنید")
+        self.mode_hint.setObjectName("modeHint")
+        titles = QVBoxLayout()
+        titles.setSpacing(2)
+        titles.addWidget(self.mode_title)
+        titles.addWidget(self.mode_hint)
+        head.addWidget(self.bell)
+        head.addLayout(titles, 1)
+        outer_layout.addLayout(head)
+
+        outer_layout.addWidget(self._rules_card())
+        outer_layout.addWidget(self._calibration_card())
+        outer_layout.addWidget(self._start_button())
+        outer_layout.addWidget(self._monitor())
+        outer_layout.addStretch(1)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setWidget(body)
+        outer.addWidget(scroll)
+        self.body_scroll = scroll
+
+    def _rules_card(self) -> QWidget:
+        card = QFrame()
+        card.setObjectName("card")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(8)
+
+        title = QLabel("قوانین")
+        title.setObjectName("cardTitle")
+        layout.addWidget(title)
+
+        self.rules_host = QWidget()
+        self.rules_layout = QVBoxLayout(self.rules_host)
+        self.rules_layout.setContentsMargins(0, 0, 0, 0)
+        self.rules_layout.setSpacing(4)
+        layout.addWidget(self.rules_host)
+        return card
+
+    def _calibration_card(self) -> QWidget:
+        card = QFrame()
+        card.setObjectName("card")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(8)
+
+        title = QLabel("کالیبراسیون ضریب جاری")
+        title.setObjectName("cardTitle")
+        hint = QLabel("سه تیک: در حال اجرا · BANG · YOU WON")
+        hint.setObjectName("cardHint")
+        layout.addWidget(title)
+        layout.addWidget(hint)
+
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        self.slots = {}
+        for key, name in SLOTS:
+            slot = CalSlot(key, name)
+            slot.requested.connect(self.calibrate)
+            self.slots[key] = slot
+            row.addWidget(slot, 1)
+        layout.addLayout(row)
+
+        self.x2_slot = RegionSlot(X2_NAME)
+        self.x2_slot.requested.connect(self.pick_x2)
+        x2_hint = QLabel("کادر دور دکمه‌های x2 و /2 بکشید (Esc = لغو)")
+        x2_hint.setObjectName("cardHint")
+        layout.addWidget(self.x2_slot)
+        layout.addWidget(x2_hint)
+        return card
+
+    def _start_button(self) -> QWidget:
+        self.start = QPushButton("START")
+        self.start.setObjectName("startButton")
+        self.start.setCursor(Qt.PointingHandCursor)
+        self.start.setMinimumHeight(58)
+        self.start.clicked.connect(self.toggle_run)
+        return self.start
+
+    def _monitor(self) -> QWidget:
+        panel = QFrame()
+        panel.setObjectName("monitor")
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setSpacing(8)
+
+        top = QHBoxLayout()
+        self.multiplier = QLabel("—")
+        self.multiplier.setObjectName("multiplier")
+        self.state = QLabel("غیرفعال")
+        self.state.setObjectName("stateBadge")
+        top.addWidget(self.multiplier, 1)
+        top.addWidget(self.state, 0, Qt.AlignLeft | Qt.AlignVCenter)
+
+        self.dots = Dots()
+        self.message = QLabel("آماده")
+        self.message.setObjectName("message")
+        self.message.setWordWrap(True)
+
+        layout.addLayout(top)
+        layout.addWidget(self.dots)
+        layout.addWidget(self.message)
+        return panel
+
+    # ── حالت و قانون‌ها ──────────────────────────────────────────────────
+    def _mode_from_store(self) -> str:
+        return "classic" if str(self.store.get("bot_mode", "turnbal")) == "classic" else "turnbal"
+
+    def _load_rules(self) -> None:
+        while self.rules_layout.count():
+            item = self.rules_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        for index, rule in enumerate(RULES[self.mode], start=1):
+            row = RuleRow(index, rule, self.store.enabled(self.mode, rule.key))
+            row.toggled.connect(self._on_rule_toggled)
+            self.rules_layout.addWidget(row)
+        self.rules_layout.addStretch(1)
+        self.mode_title.setText("TURNBAL" if self.mode == "turnbal" else "CLASSIC")
+
+    def _on_rule_toggled(self, key: str, on: bool) -> None:
+        self.store.set_enabled(self.mode, key, on)
+        self.store.save()
+        self.message.setText(f"{key}: {'روشن' if on else 'خاموش'}")
+
+    def toggle_mode(self) -> None:
+        self.mode = "classic" if self.mode == "turnbal" else "turnbal"
+        self.store.set("bot_mode", self.mode)
+        self.store.save()
+        self._load_rules()
+        self.message.setText("حالت: " + self.mode_title.text())
+
+    # ── کالیبراسیون ──────────────────────────────────────────────────────
+    def _load_samples(self) -> None:
+        try:
+            samples = json.loads(SAMPLES.read_text(encoding="utf-8"))
+        except Exception:
+            samples = {}
+        for key, _name in SLOTS:
+            done = (CAL_DIR / f"{key}.png").exists()
+            self.slots[key].set_done(done, samples.get(key) if done else None)
+        self.x2_slot.set_region(self.store.get("x2_region"))
+
+    def _save_samples(self, samples: dict) -> None:
+        try:
+            CAL_DIR.mkdir(parents=True, exist_ok=True)
+            SAMPLES.write_text(
+                json.dumps(samples, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+        except Exception:
+            pass
+
+    def pick_x2(self) -> None:
+        if self.engine is not None:
+            self.message.setText("اول STOP کنید، بعد جای x2 را انتخاب کنید")
+            return
+        self.picker = RegionPicker()
+        self.picker.picked.connect(self._save_x2_region)
+        self.picker.show()
+        self.message.setText("کادر دور دکمه‌های x2 و /2 بکشید")
+
+    def _save_x2_region(self, rect) -> None:
+        self.picker = None
+        region = {
+            "monitor": 0,
+            "x": int(rect.x()),
+            "y": int(rect.y()),
+            "width": int(rect.width()),
+            "height": int(rect.height()),
+        }
+        self.store.set("x2_region", region)
+        self.store.save()
+        self.x2_slot.set_region(region)
+        self.message.setText(
+            f"x2 -- /2 ثبت شد: {region['width']}×{region['height']} @ "
+            f"{region['x']},{region['y']}"
+        )
+        try:
+            CAL_DIR.mkdir(parents=True, exist_ok=True)
+            cv2.imwrite(str(CAL_DIR / "x2.png"), self.grabber.grab(region))
+        except Exception as exc:
+            self.message.setText(f"ثبت شد، ولی عکس گرفته نشد: {exc}")
+
+    def calibrate(self, key: str) -> None:
+        if self.engine is not None:
+            self.message.setText("اول STOP کنید، بعد کالیبره")
+            return
+        self.message.setText(f"کالیبره کردن {SLOT_NAMES[key]} …")
+        self.repaint()
+        try:
+            img = self.grabber.grab(self.store.get("result_region"))
+            CAL_DIR.mkdir(parents=True, exist_ok=True)
+            cv2.imwrite(str(CAL_DIR / f"{key}.png"), img)
+            if self.reader is None:
+                self.reader = Reader()
+            text, _scores = self.reader.read(img)
+            value = parse_multiplier(text)
+            self.slots[key].set_done(True, value)
+            try:
+                samples = json.loads(SAMPLES.read_text(encoding="utf-8"))
+            except Exception:
+                samples = {}
+            samples[key] = value
+            self._save_samples(samples)
+            tail = f" — ضریب {value:.2f}" if value else ""
+            self.message.setText(f"کالیبره شد: {SLOT_NAMES[key]}{tail}")
+        except Exception as exc:
+            self.message.setText(f"کالیبراسیون ناموفق: {exc}")
+
+    # ── اجرا ─────────────────────────────────────────────────────────────
+    def toggle_run(self) -> None:
+        if self.engine is not None:
+            self._stop_run()
+        else:
+            self._start_run()
+
+    def _start_run(self) -> None:
+        if not any((CAL_DIR / f"{key}.png").exists() for key, _name in SLOTS):
+            self.message.setText("اول سه ضریب را کالیبره کنید")
+            return
+        self.engine = Engine(self.store, self.mode)
+        self.engine.reading.connect(self._on_reading)
+        self.engine.round_result.connect(self._on_result)
+        self.engine.decision.connect(self._on_decision)
+        self.engine.message.connect(self._on_message)
+        self.engine.start()
+        self.start.setText("STOP")
+        self.start.setProperty("running", "true")
+        self.start.style().unpolish(self.start)
+        self.start.style().polish(self.start)
+        self.state.setText("در حال پایش")
+        self.message.setText("پایش شروع شد")
+
+    def _stop_run(self) -> None:
+        engine, self.engine = self.engine, None
+        if engine is not None:
+            engine.stop()
+            engine.wait(2500)
+        self.start.setText("START")
+        self.start.setProperty("running", "false")
+        self.start.style().unpolish(self.start)
+        self.start.style().polish(self.start)
+        self.state.setText("غیرفعال")
+        self.multiplier.setText("—")
+
+    def closeEvent(self, event):  # noqa: N802
+        self._stop_run()
+        super().closeEvent(event)
+
+    # ── نمایشگر ──────────────────────────────────────────────────────────
+    def _on_reading(self, value: float, state: str) -> None:
+        self.state.setText(STATE_TEXT.get(state, state))
+        if value:
+            self.multiplier.setText(f"{value:.2f}×")
+
+    def _on_result(self, value: float, color: str) -> None:
+        self.dots.append(color)
+        self.message.setText(f"نتیجه {value:.2f} — {COLOR_FA.get(color, color)}")
+
+    def _on_decision(self, title: str, color: str, target: float) -> None:
+        self.message.setText(
+            f"{title} ← {COLOR_FA.get(color, color)} · کش‌اوت {target:.2f}"
+        )
+
+    def _on_message(self, text: str) -> None:
+        self.message.setText(text)
