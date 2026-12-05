@@ -18,6 +18,8 @@ from .settings import ROOT
 CAL_DIR = ROOT / "calibration"
 THUMB = (64, 32)
 MATCH_MIN = 0.82
+BET_BUTTON_MIN = 0.58
+BET_BUTTON_MARGIN = 0.06
 STATE_OF = {"normal": "run", "bang": "bang", "won": "won"}
 
 
@@ -46,6 +48,7 @@ class Engine(QThread):
         self._stop = False
         self._templates = {}
         self._templates_at = 0.0
+        self._bet_button_templates = None
         self._last_bet_round = -10**6
 
     def stop(self) -> None:
@@ -82,6 +85,30 @@ class Engine(QThread):
             if score >= best:
                 best_key, best = key, score
         return STATE_OF.get(best_key) if best_key else None
+
+    def _match_bet_button(self, img: np.ndarray):
+        """Return running/ready only when the selected button matches a sample."""
+        if img is None or not img.size:
+            return None
+        if self._bet_button_templates is None:
+            assets = Path(__file__).resolve().parent / "assets"
+            self._bet_button_templates = {}
+            for key, filename in (("running", "bet_next_round.png"), ("ready", "bet_ready.png")):
+                template = cv2.imread(str(assets / filename), cv2.IMREAD_GRAYSCALE)
+                if template is not None:
+                    self._bet_button_templates[key] = template
+        if len(self._bet_button_templates) != 2:
+            return None
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
+        scores = {}
+        for key, template in self._bet_button_templates.items():
+            resized = cv2.resize(gray, (template.shape[1], template.shape[0]), interpolation=cv2.INTER_AREA)
+            score = cv2.matchTemplate(resized, template, cv2.TM_CCOEFF_NORMED)
+            scores[key] = float(score[0, 0])
+        best, second = sorted(scores.items(), key=lambda item: item[1], reverse=True)[:2]
+        if best[1] < BET_BUTTON_MIN or best[1] - second[1] < BET_BUTTON_MARGIN:
+            return None
+        return best[0]
 
     # ── چارت‌های زنده ───────────────────────────────────────────────────────
     def _read_charts(self, grabber, reader):
@@ -141,7 +168,7 @@ class Engine(QThread):
         self._last_bet_round = round_no
         return decision
 
-    def _click(self, color: str) -> None:
+    def _click(self, color: str, grabber) -> None:
         if not bool(self.store.get("live_bets", True)):
             return
         points = self.store.get("bet_points", {}) or {}
@@ -179,6 +206,7 @@ class Engine(QThread):
         state = "run"
         pending = None
         last_emit = None
+        button_was_running = False
         # ترتیب سایت: چپ قدیمی‌تر، راست جدیدتر (ضریب تازه به راست اضافه می‌شود).
         newest_first = bool(self.store.get("history_newest_first", False))
         try:
@@ -192,6 +220,13 @@ class Engine(QThread):
         charts_at = time.monotonic()
 
         while not self._stop:
+            button_state = None
+            button_region = self.store.get("bet_button_region")
+            if button_region and int(button_region.get("width") or 0) > 0:
+                try:
+                    button_state = self._match_bet_button(grabber.grab(button_region))
+                except Exception as exc:
+                    self.message.emit(f"خواندن دکمهٔ Bet ناموفق: {exc}")
             try:
                 img = grabber.grab(self.store.get("result_region"))
             except Exception as exc:
@@ -206,7 +241,14 @@ class Engine(QThread):
                 time.sleep(0.1)
                 continue
             value = parse_multiplier(text)
-            found = self._match_state(img) or text_state(text)
+            if button_state == "running":
+                found = "run"
+                button_was_running = True
+            elif button_state == "ready":
+                found = "bang" if button_was_running else "ready"
+                button_was_running = False
+            else:
+                found = self._match_state(img) or text_state(text)
             if found is None:
                 found = "run" if value is not None else state
             state = found
@@ -257,7 +299,7 @@ class Engine(QThread):
                     self.history_seen.emit(list(seq[-6:]))
 
             if pending is not None and time.monotonic() >= pending[0]:
-                self._click(pending[1])
+                self._click(pending[1], grabber)
                 pending = None
 
             interval = max(0.05, float(self.store.get("interval_ms", 250)) / 1000.0)

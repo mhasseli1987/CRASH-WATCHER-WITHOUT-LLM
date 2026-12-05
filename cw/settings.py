@@ -16,6 +16,8 @@ DEFAULTS = {
     "bet_point_monitor": 0,
     # جای دکمه‌های x2 و /2 (مختصات مطلق صفحه، monitor صفر)
     "x2_region": None,
+    # ناحیهٔ دکمه‌ای که بین Bet (Next round) و Bet تغییر می‌کند.
+    "bet_button_region": None,
     # ناحیهٔ نمودار ۶ ضریب آخر و نمودار رنگ‌ها (ربات همیشه زنده می‌خواندشان)
     "history_region": None,
     "colors_region": None,

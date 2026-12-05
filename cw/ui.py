@@ -31,6 +31,7 @@ SAMPLES = CAL_DIR / "samples.json"
 SLOTS = (("normal", "در حال اجرا"), ("bang", "BANG"), ("won", "YOU WON"))
 SLOT_NAMES = dict(SLOTS)
 X2_NAME = "x2 -- /2"
+BET_BUTTON_NAME = "دکمهٔ Bet"
 HISTORY_NAME = "نمودار ۶ ضریب آخر"
 COLORS_NAME = "نمودار رنگ‌ها"
 STATE_TEXT = {"run": "در حال اجرا", "bang": "BANG", "won": "YOU WON"}
@@ -394,6 +395,13 @@ class MainWindow(QWidget):
         layout.addWidget(self.x2_slot)
         layout.addWidget(x2_hint)
 
+        self.bet_button_slot = RegionSlot(BET_BUTTON_NAME)
+        self.bet_button_slot.requested.connect(self.pick_bet_button)
+        bet_button_hint = QLabel("ناحیهٔ دکمه را انتخاب کنید؛ ربات تغییر متن Bet را دنبال می‌کند")
+        bet_button_hint.setObjectName("cardHint")
+        layout.addWidget(self.bet_button_slot)
+        layout.addWidget(bet_button_hint)
+
         self.history_slot = RegionSlot(HISTORY_NAME)
         self.history_slot.requested.connect(self.pick_history)
         history_hint = QLabel("نمودار ۶ ضریب آخر — ربات همیشه زنده می‌خواندش")
@@ -497,6 +505,7 @@ class MainWindow(QWidget):
             done = (CAL_DIR / f"{key}.png").exists()
             self.slots[key].set_done(done, samples.get(key) if done else None)
         self.x2_slot.set_region(self.store.get("x2_region"))
+        self.bet_button_slot.set_region(self.store.get("bet_button_region"))
         self.history_slot.set_region(self.store.get("history_region"))
         self.colors_slot.set_region(self.store.get("colors_region"))
         points = self.store.get("bet_points", {}) or {}
@@ -555,6 +564,9 @@ class MainWindow(QWidget):
 
     def pick_x2(self) -> None:
         self._pick_region("x2_region", self.x2_slot, "x2.png")
+
+    def pick_bet_button(self) -> None:
+        self._pick_region("bet_button_region", self.bet_button_slot, "bet_button.png")
 
     def pick_history(self) -> None:
         self._pick_region("history_region", self.history_slot, "history.png")
