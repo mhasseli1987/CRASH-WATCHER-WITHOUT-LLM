@@ -18,13 +18,38 @@ def to_box(region: dict, monitors=None) -> dict:
     }
     monitor = int(region.get("monitor") or 0)
     if monitor > 0 and monitors:
-        try:
-            info = monitors[monitor]
-            box["left"] += int(info["left"])
-            box["top"] += int(info["top"])
-        except Exception:
-            pass
+        info = monitors[monitor] if monitor < len(monitors) else monitors[1]
+        box["left"] += int(info["left"])
+        box["top"] += int(info["top"])
+    elif monitors:
+        box["left"] += int(monitors[0].get("left", 0))
+        box["top"] += int(monitors[0].get("top", 0))
     return box
+
+
+def monitor_local(region: dict, monitors=None) -> dict:
+    """Convert an absolute desktop region to monitor-relative MSS coordinates."""
+    local = dict(region)
+    monitor = int(region.get("monitor") or 0)
+    if monitor > 0 and monitors:
+        info = monitors[monitor] if monitor < len(monitors) else monitors[1]
+        local["x"] = int(region.get("x", 0)) - int(info["left"])
+        local["y"] = int(region.get("y", 0)) - int(info["top"])
+        local["monitor"] = monitor
+    else:
+        local["monitor"] = 0
+    return local
+
+
+def to_absolute(point, monitors=None, monitor: int = 0):
+    """Convert stored monitor-relative points to absolute Windows coordinates."""
+    x, y = int(point[0]), int(point[1])
+    if monitor > 0 and monitors:
+        info = monitors[monitor] if monitor < len(monitors) else monitors[1]
+        return x + int(info["left"]), y + int(info["top"])
+    if monitors:
+        return x + int(monitors[0].get("left", 0)), y + int(monitors[0].get("top", 0))
+    return x, y
 
 
 class Grabber:

@@ -13,8 +13,14 @@ DEFAULTS = {
     "result_region": {"monitor": 1, "x": 274, "y": 363, "width": 403, "height": 220},
     # نقطهٔ کلیک سه رنگ
     "bet_points": {"red": [415, 725], "green": [485, 725], "yellow": [554, 725]},
+    "bet_point_monitor": 0,
     # جای دکمه‌های x2 و /2 (مختصات مطلق صفحه، monitor صفر)
     "x2_region": None,
+    # ناحیهٔ نمودار ۶ ضریب آخر و نمودار رنگ‌ها (ربات همیشه زنده می‌خواندشان)
+    "history_region": None,
+    "colors_region": None,
+    "history_count": 6,
+    "history_newest_first": False,
     "bot_mode": "turnbal",
     "thresholds": {"red": 2.0, "yellow": 10.0},
     "cashout_target": 1.9,

@@ -35,6 +35,7 @@ class RegionPicker(QWidget):
         self.setCursor(Qt.CrossCursor)
         self.setWindowTitle("انتخاب ناحیه")
         self.setGeometry(virtual_geometry())
+        self._virtual_origin = self.geometry().topLeft()
         self._origin = None
         self._rect = QRect()
 
@@ -62,7 +63,7 @@ class RegionPicker(QWidget):
         rect = QRect(self._rect)
         self.close()
         if rect.width() >= 4 and rect.height() >= 4:
-            self.picked.emit(rect.translated(self.geometry().topLeft()))
+            self.picked.emit(rect.translated(self._virtual_origin))
 
     def paintEvent(self, event):  # noqa: N802
         painter = QPainter(self)

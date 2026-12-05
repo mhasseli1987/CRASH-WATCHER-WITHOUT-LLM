@@ -8,9 +8,10 @@ import cv2
 import numpy as np
 from PySide6.QtCore import QThread, Signal
 
-from .capture import Grabber
+from .capture import Grabber, to_absolute
+from .charts import colors_in_cells, sync_history
 from .clicker import click_point
-from .ocr import Reader, parse_multiplier, text_state
+from .ocr import Reader, parse_multiplier, parse_multipliers, text_state
 from .rules import classify, evaluate
 from .settings import ROOT
 
@@ -36,6 +37,7 @@ class Engine(QThread):
     round_result = Signal(float, str)     # ضریب پایان دور، رنگ
     decision = Signal(str, str, float)    # عنوان قانون، رنگ، هدف کش‌اوت
     message = Signal(str)
+    history_seen = Signal(list)          # آخرین ۶ ضریبِ خوانده‌شده از چارت‌ها
 
     def __init__(self, store, mode: str, parent=None):
         super().__init__(parent)
@@ -74,10 +76,40 @@ class Engine(QThread):
         current = _thumb(img)
         best_key, best = None, MATCH_MIN
         for key, template in templates.items():
+            if template.shape != current.shape:
+                continue
             score = _score(current, template)
             if score >= best:
                 best_key, best = key, score
         return STATE_OF.get(best_key) if best_key else None
+
+    # ── چارت‌های زنده ───────────────────────────────────────────────────────
+    def _read_charts(self, grabber, reader):
+        """نمودار ۶ ضریب آخر و نمودار رنگ‌ها را از صفحه می‌خواند."""
+        limit = int(self.store.get("history_count", 6) or 6)
+        values = []
+        region = self.store.get("history_region")
+        if region and int(region.get("width") or 0) > 0:
+            try:
+                text, _scores = reader.read(grabber.grab(region))
+            except Exception:
+                text = ""
+            values = parse_multipliers(text, limit)
+        if not values:
+            return []
+        colors = []
+        region = self.store.get("colors_region")
+        if region and int(region.get("width") or 0) > 0:
+            try:
+                colors = colors_in_cells(grabber.grab(region), len(values))
+            except Exception:
+                colors = []
+        red_thr, yellow_thr = self._thresholds()
+        pairs = []
+        for index, value in enumerate(values):
+            color = colors[index] if index < len(colors) else None
+            pairs.append((value, color or classify(value, red_thr, yellow_thr)))
+        return pairs
 
     # ── کمک‌ها ────────────────────────────────────────────────────────────
     def _enabled(self, key: str) -> bool:
@@ -115,13 +147,20 @@ class Engine(QThread):
         points = self.store.get("bet_points", {}) or {}
         point = points.get(color)
         if not point:
+            self.message.emit(f"مختصات کلیکِ رنگ {color} تنظیم نشده")
             return
         try:
+            x, y = to_absolute(
+                point,
+                grabber.monitors(),
+                int(self.store.get("bet_point_monitor", 0) or 0),
+            )
             click_point(
-                int(point[0]),
-                int(point[1]),
+                x,
+                y,
                 bool(self.store.get("click_restore_cursor", True)),
             )
+            self.message.emit(f"کلیک {color} در ({x}, {y}) ارسال شد")
         except Exception as exc:  # pragma: no cover
             self.message.emit(f"کلیک ناموفق: {exc}")
 
@@ -140,6 +179,17 @@ class Engine(QThread):
         state = "run"
         pending = None
         last_emit = None
+        # ترتیب سایت: چپ قدیمی‌تر، راست جدیدتر (ضریب تازه به راست اضافه می‌شود).
+        newest_first = bool(self.store.get("history_newest_first", False))
+        try:
+            seeded = self._read_charts(grabber, reader)
+        except Exception as exc:
+            self.message.emit(f"خواندن تاریخچه ناموفق: {exc}")
+            seeded = []
+        if seeded:
+            sync_history(seq, seeded, None, newest_first)
+            self.history_seen.emit(list(seq[-6:]))
+        charts_at = time.monotonic()
 
         while not self._stop:
             try:
@@ -149,12 +199,24 @@ class Engine(QThread):
                 time.sleep(0.5)
                 continue
 
-            text, _scores = reader.read(img)
+            try:
+                text, _scores = reader.read(img)
+            except Exception as exc:
+                self.message.emit(f"OCR ناموفق: {exc}")
+                time.sleep(0.1)
+                continue
             value = parse_multiplier(text)
             found = self._match_state(img) or text_state(text)
             if found is None:
                 found = "run" if value is not None else state
             state = found
+
+            if pending is not None and found == "run":
+                pending = None
+
+            if value is None and found == "run":
+                time.sleep(max(0.05, float(self.store.get("interval_ms", 250)) / 1000.0))
+                continue
 
             if found == "run" and value is not None:
                 last_value = value
@@ -164,7 +226,7 @@ class Engine(QThread):
                     self.reading.emit(value, "run")
             elif found == "bang" and not ended:
                 ended = True
-                crash = last_value if last_value is not None else value
+                crash = value if value is not None else last_value
                 if crash is not None:
                     crash = float(crash)
                     red_thr, yellow_thr = self._thresholds()
@@ -176,10 +238,23 @@ class Engine(QThread):
                     if decision is not None:
                         self.decision.emit(decision.title, decision.color, decision.target)
                         pending = (time.monotonic() + 0.45, decision.color)
+                    else:
+                        pending = None
             elif found == "won":
                 if last_emit is None or last_emit[0] != "won":
                     last_emit = ("won", 0)
                     self.reading.emit(float(last_value or 0.0), "won")
+
+            if time.monotonic() - charts_at >= 0.8:
+                charts_at = time.monotonic()
+                tail = seq[-1] if seq else None
+                try:
+                    charts = self._read_charts(grabber, reader)
+                except Exception as exc:
+                    self.message.emit(f"خواندن تاریخچه ناموفق: {exc}")
+                    charts = []
+                if sync_history(seq, charts, tail, newest_first):
+                    self.history_seen.emit(list(seq[-6:]))
 
             if pending is not None and time.monotonic() >= pending[0]:
                 self._click(pending[1])

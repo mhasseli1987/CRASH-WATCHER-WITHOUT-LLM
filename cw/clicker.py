@@ -7,6 +7,12 @@ import time
 user32 = ctypes.windll.user32
 LEFT_DOWN = 0x0002
 LEFT_UP = 0x0004
+MOUSEEVENTF_ABSOLUTE = 0x8000
+MOUSEEVENTF_VIRTUALDESK = 0x4000
+SM_XVIRTUALSCREEN = 76
+SM_YVIRTUALSCREEN = 77
+SM_CXVIRTUALSCREEN = 78
+SM_CYVIRTUALSCREEN = 79
 
 
 class POINT(ctypes.Structure):
@@ -16,7 +22,9 @@ class POINT(ctypes.Structure):
 def click_point(x: int, y: int, restore: bool = True, gap: float = 0.03) -> None:
     old = POINT()
     user32.GetCursorPos(ctypes.byref(old))
-    user32.SetCursorPos(int(x), int(y))
+    user32.SetLastError(0)
+    if not user32.SetCursorPos(int(x), int(y)):
+        raise ctypes.WinError(ctypes.get_last_error())
     time.sleep(gap)
     user32.mouse_event(LEFT_DOWN, 0, 0, 0, 0)
     time.sleep(gap)

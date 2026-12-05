@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
-from .capture import Grabber
+from .capture import Grabber, monitor_local
 from .engine import Engine
 from .ocr import Reader, parse_multiplier
 from .picker import RegionPicker
@@ -31,6 +31,8 @@ SAMPLES = CAL_DIR / "samples.json"
 SLOTS = (("normal", "در حال اجرا"), ("bang", "BANG"), ("won", "YOU WON"))
 SLOT_NAMES = dict(SLOTS)
 X2_NAME = "x2 -- /2"
+HISTORY_NAME = "نمودار ۶ ضریب آخر"
+COLORS_NAME = "نمودار رنگ‌ها"
 STATE_TEXT = {"run": "در حال اجرا", "bang": "BANG", "won": "YOU WON"}
 COLOR_DOT = {"red": theme.RED, "green": theme.GREEN, "yellow": theme.YELLOW}
 COLOR_FA = {"red": "قرمز", "green": "سبز", "yellow": "زرد"}
@@ -233,6 +235,7 @@ class RegionSlot(QFrame):
 
     def __init__(self, name: str, parent=None):
         super().__init__(parent)
+        self.name = name
         self.setObjectName("calSlot")
         row = QHBoxLayout(self)
         row.setContentsMargins(10, 8, 10, 8)
@@ -390,6 +393,33 @@ class MainWindow(QWidget):
         x2_hint.setObjectName("cardHint")
         layout.addWidget(self.x2_slot)
         layout.addWidget(x2_hint)
+
+        self.history_slot = RegionSlot(HISTORY_NAME)
+        self.history_slot.requested.connect(self.pick_history)
+        history_hint = QLabel("نمودار ۶ ضریب آخر — ربات همیشه زنده می‌خواندش")
+        history_hint.setObjectName("cardHint")
+        layout.addWidget(self.history_slot)
+        layout.addWidget(history_hint)
+
+        self.colors_slot = RegionSlot(COLORS_NAME)
+        self.colors_slot.requested.connect(self.pick_colors)
+        colors_hint = QLabel("نمودار رنگ‌ها — ربات همیشه زنده می‌خواندش")
+        colors_hint.setObjectName("cardHint")
+        layout.addWidget(self.colors_slot)
+        layout.addWidget(colors_hint)
+        points_label = QLabel("محل دکمه‌های شرط (کادر کوچک بکشید):")
+        points_label.setObjectName("cardHint")
+        layout.addWidget(points_label)
+        points_row = QHBoxLayout()
+        points_row.setSpacing(8)
+        self.point_buttons = {}
+        for color in ("red", "green", "yellow"):
+            button = QPushButton(f"محل {COLOR_FA[color]}")
+            button.setObjectName("calButton")
+            button.clicked.connect(lambda _checked=False, c=color: self.pick_bet_point(c))
+            points_row.addWidget(button)
+            self.point_buttons[color] = button
+        layout.addLayout(points_row)
         return card
 
     def _start_button(self) -> QWidget:
@@ -416,12 +446,15 @@ class MainWindow(QWidget):
         top.addWidget(self.state, 0, Qt.AlignLeft | Qt.AlignVCenter)
 
         self.dots = Dots()
+        self.history = QLabel("آخرین ۶ (زنده): —")
+        self.history.setObjectName("historyLine")
         self.message = QLabel("آماده")
         self.message.setObjectName("message")
         self.message.setWordWrap(True)
 
         layout.addLayout(top)
         layout.addWidget(self.dots)
+        layout.addWidget(self.history)
         layout.addWidget(self.message)
         return panel
 
@@ -464,6 +497,13 @@ class MainWindow(QWidget):
             done = (CAL_DIR / f"{key}.png").exists()
             self.slots[key].set_done(done, samples.get(key) if done else None)
         self.x2_slot.set_region(self.store.get("x2_region"))
+        self.history_slot.set_region(self.store.get("history_region"))
+        self.colors_slot.set_region(self.store.get("colors_region"))
+        points = self.store.get("bet_points", {}) or {}
+        for color, button in self.point_buttons.items():
+            point = points.get(color)
+            label = COLOR_FA[color]
+            button.setText(f"{label}: {point[0]},{point[1]}" if point else f"محل {label}")
 
     def _save_samples(self, samples: dict) -> None:
         try:
@@ -474,36 +514,99 @@ class MainWindow(QWidget):
         except Exception:
             pass
 
-    def pick_x2(self) -> None:
+    def _pick_region(self, key: str, slot: RegionSlot, sample: str) -> None:
+        """انتخاب ناحیهٔ هر بخش (x2، نمودار ۶ ضریب، نمودار رنگ‌ها) با کشیدن کادر."""
         if self.engine is not None:
-            self.message.setText("اول STOP کنید، بعد جای x2 را انتخاب کنید")
+            self.message.setText("اول STOP کنید، بعد ناحیه را انتخاب کنید")
             return
         self.picker = RegionPicker()
-        self.picker.picked.connect(self._save_x2_region)
+        self.picker.picked.connect(
+            lambda rect, picker=self.picker: self._save_region(
+                key, slot, sample, rect, picker._virtual_origin
+            )
+        )
         self.picker.show()
-        self.message.setText("کادر دور دکمه‌های x2 و /2 بکشید")
+        self.message.setText("کادر ناحیه را بکشید — Esc برای لغو")
 
-    def _save_x2_region(self, rect) -> None:
+    def _save_region(self, key: str, slot, sample: str, rect, origin=None) -> None:
         self.picker = None
+        origin = origin or rect.topLeft()
         region = {
-            "monitor": 0,
-            "x": int(rect.x()),
-            "y": int(rect.y()),
+            "monitor": 1,
+            "x": int(rect.x() + origin.x()),
+            "y": int(rect.y() + origin.y()),
             "width": int(rect.width()),
             "height": int(rect.height()),
         }
-        self.store.set("x2_region", region)
+        region = monitor_local(region, self.grabber.monitors())
+        self.store.set(key, region)
         self.store.save()
-        self.x2_slot.set_region(region)
-        self.message.setText(
-            f"x2 -- /2 ثبت شد: {region['width']}×{region['height']} @ "
-            f"{region['x']},{region['y']}"
-        )
+        slot.set_region(region)
         try:
             CAL_DIR.mkdir(parents=True, exist_ok=True)
-            cv2.imwrite(str(CAL_DIR / "x2.png"), self.grabber.grab(region))
+            cv2.imwrite(str(CAL_DIR / sample), self.grabber.grab(region))
         except Exception as exc:
             self.message.setText(f"ثبت شد، ولی عکس گرفته نشد: {exc}")
+            return
+        self.message.setText(
+            f"{slot.name}: {region['width']}×{region['height']} @ "
+            f"{region['x']},{region['y']}"
+        )
+
+    def pick_x2(self) -> None:
+        self._pick_region("x2_region", self.x2_slot, "x2.png")
+
+    def pick_history(self) -> None:
+        self._pick_region("history_region", self.history_slot, "history.png")
+
+    def pick_colors(self) -> None:
+        self._pick_region("colors_region", self.colors_slot, "colors.png")
+
+    def pick_bet_point(self, color: str) -> None:
+        """Set one live bet click point by user-selected screen coordinates."""
+        if self.engine is not None:
+            self.message.setText("اول STOP کنید، بعد محل کلیک را انتخاب کنید")
+            return
+        self.picker = RegionPicker()
+        self.picker.setToolTip(f"یک کادر کوچک روی دکمهٔ شرط {COLOR_FA[color]} بکشید")
+        self.picker.picked.connect(
+            lambda rect, picker=self.picker: self._save_bet_point(
+                color, rect, picker._virtual_origin
+            )
+        )
+        self.picker.show()
+        self.picker.raise_()
+        self.picker.activateWindow()
+        self.message.setText(f"کادر کوچکی روی دکمهٔ شرط {COLOR_FA[color]} بکشید")
+
+    def _save_bet_point(self, color: str, rect, origin=None) -> None:
+        center = rect.center() + (origin or rect.topLeft())
+        monitors = self.grabber.monitors()
+        monitor = next(
+            (i for i, info in enumerate(monitors[1:], start=1)
+             if info["left"] <= center.x() < info["left"] + info["width"]
+             and info["top"] <= center.y() < info["top"] + info["height"]),
+            None,
+        )
+        if monitor is None:
+            self.message.setText("نقطه بیرون از نمایشگرهای قابل‌دسترسی است")
+            self.picker = None
+            return
+        if monitor > 0:
+            info = monitors[monitor]
+            point = [int(center.x() - info["left"]), int(center.y() - info["top"])]
+        else:
+            point = [int(center.x() - monitors[0].get("left", 0)), int(center.y() - monitors[0].get("top", 0))]
+        points = self.store.get("bet_points", {}) or {}
+        points[color] = point
+        self.store.set("bet_point_monitor", monitor)
+        self.store.set("bet_points", points)
+        self.store.save()
+        if color in self.point_buttons:
+            self.point_buttons[color].setText(f"{COLOR_FA[color]}: {point[0]},{point[1]}")
+        self.picker = None
+        self.message.setText(f"محل کلیک {COLOR_FA[color]} ذخیره شد: {center.x()}, {center.y()}")
+
 
     def calibrate(self, key: str) -> None:
         if self.engine is not None:
@@ -547,6 +650,7 @@ class MainWindow(QWidget):
         self.engine.round_result.connect(self._on_result)
         self.engine.decision.connect(self._on_decision)
         self.engine.message.connect(self._on_message)
+        self.engine.history_seen.connect(self._on_history)
         self.engine.start()
         self.start.setText("STOP")
         self.start.setProperty("running", "true")
@@ -576,6 +680,13 @@ class MainWindow(QWidget):
         self.state.setText(STATE_TEXT.get(state, state))
         if value:
             self.multiplier.setText(f"{value:.2f}×")
+
+    def _on_history(self, pairs) -> None:
+        if not pairs:
+            self.history.setText("آخرین ۶ (زنده): —")
+            return
+        text = " · ".join(f"{float(value):.2f}×" for value, _color in pairs)
+        self.history.setText(f"آخرین ۶ (زنده): {text}")
 
     def _on_result(self, value: float, color: str) -> None:
         self.dots.append(color)

@@ -80,6 +80,7 @@ QWidget {{
 #multiplier {{ font-size: 36px; color: {WHITE}; }}
 #stateBadge {{ color: {MUTED}; font-size: 11px; }}
 #message {{ color: {MUTED}; font-size: 10px; }}
+#historyLine {{ color: {MUTED}; font-size: 10px; }}
 
 QScrollArea {{ background: transparent; border: none; }}
 QScrollArea > QWidget > QWidget {{ background: transparent; }}
