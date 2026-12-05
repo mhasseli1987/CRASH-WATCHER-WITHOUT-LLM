@@ -1,0 +1,26 @@
+"""کلیک چپ ویندوز روی نقطهٔ شرط، با برگرداندن مکان‌نمای قبلی."""
+from __future__ import annotations
+
+import ctypes
+import time
+
+user32 = ctypes.windll.user32
+LEFT_DOWN = 0x0002
+LEFT_UP = 0x0004
+
+
+class POINT(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+
+def click_point(x: int, y: int, restore: bool = True, gap: float = 0.03) -> None:
+    old = POINT()
+    user32.GetCursorPos(ctypes.byref(old))
+    user32.SetCursorPos(int(x), int(y))
+    time.sleep(gap)
+    user32.mouse_event(LEFT_DOWN, 0, 0, 0, 0)
+    time.sleep(gap)
+    user32.mouse_event(LEFT_UP, 0, 0, 0, 0)
+    if restore:
+        time.sleep(gap)
+        user32.SetCursorPos(old.x, old.y)
