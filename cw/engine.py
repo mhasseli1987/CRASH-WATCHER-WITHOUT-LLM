@@ -91,6 +91,7 @@ class Engine(QThread):
         self._wait_at = 0.0
         self.forecaster = Forecaster(self.store)
         self._forecast_warned = False
+        self._forecast_measured = False  # the click delay was already logged for this prediction
         self._cashout_for = None   # cash-out target already written to the site
 
     def stop(self) -> None:
@@ -444,6 +445,7 @@ class Engine(QThread):
                     batch.prepare(self.mode, self._enabled, float(self.store.get('cashout_target', 1.9)))
                     if (self.forecaster.enabled and batch.next
                             and self.forecaster.request([value for value, _ in batch.samples])):
+                        self._forecast_measured = False
                         self.message.emit('پیش‌بینی ۵ ضریب بعدی با Ollama…')
                     if not batch.plan and len(batch.samples) != last_progress:
                         last_progress = len(batch.samples)
@@ -517,6 +519,13 @@ class Engine(QThread):
                     active = True
                     counter_candidate, counter_stable, confirmed = None, 0, None
                     entered_at = time.monotonic()
+                    # A prediction places several bets; only the first click waits
+                    # for it, so later rounds leave the delay empty.
+                    if not self._forecast_measured and ready_at is not None:
+                        waited = round(entered_at - ready_at, 2)
+                    else:
+                        waited = None
+                    self._forecast_measured = True
                     # The counters only guard the outcome; reading them after the
                     # click keeps the click at the moment the answer arrived. A
                     # bad read is adopted later as the baseline.
@@ -525,8 +534,7 @@ class Engine(QThread):
                                  color=decision.color, target=decision.target,
                                  stake=str(stakes.amount), source='forecast',
                                  predictions=forecast,
-                                 click_after_prediction=(round(entered_at - ready_at, 2)
-                                                         if ready_at is not None else None),
+                                 click_after_prediction=waited,
                                  baseline=list(baseline) if baseline is not None else None)
                     self.message.emit(
                         f'چرخه {cycle} — کلیک پیش‌بینی برای دست {batch.completed + 1} از ۶؛ مبلغ {stakes.amount}')
