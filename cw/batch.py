@@ -1,4 +1,4 @@
-"""Ten observed results followed by a fixed five-round plan."""
+"""Ten observed results followed by a fixed six-round plan."""
 from __future__ import annotations
 
 from .rules import Decision, evaluate
@@ -10,6 +10,7 @@ class Batch:
         self.previous = []
         self.plan = ()
         self.completed = 0
+        self._seed_only = False
 
     def observe(self, pairs):
         """Merge overlapping history windows; never count repeated screenshots."""
@@ -17,6 +18,10 @@ class Batch:
         if not pairs:
             return []
         if not self.previous:
+            if self._seed_only:
+                self.previous = pairs
+                self._seed_only = False
+                return []
             fresh = pairs
         else:
             overlap = 0
@@ -45,17 +50,19 @@ class Batch:
                       for c in ('red', 'green', 'yellow')}
             color = max(counts, key=counts.get)
             decision = Decision('فراوان‌ترین رنگ در ۱۰ نتیجه', color, target)
-        self.plan = (decision,) * 5
+        self.plan = (decision,) * 6
 
     def restart(self):
-        """Keep the history watermark; collect ten new results next cycle."""
+        """Seed the current window without counting it, then collect ten fresh results."""
         self.samples = []
+        self.previous = []
+        self._seed_only = True
         self.plan = ()
         self.completed = 0
 
     @property
     def done(self):
-        return self.completed >= 5
+        return self.completed >= 6
 
     @property
     def next(self):

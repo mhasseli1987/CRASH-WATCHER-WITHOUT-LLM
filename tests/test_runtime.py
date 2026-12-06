@@ -1,0 +1,174 @@
+import ctypes
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+import cv2
+import numpy as np
+from mss.exception import ScreenShotError
+
+from cw import clicker
+from cw.capture import Grabber
+from cw.engine import Engine
+from cw.ocr import Reader
+from cw.settings import Store
+
+
+class FakeUser32:
+    """Only real user32 exports; no mouse/keyboard input reaches Windows."""
+    def __init__(self):
+        self.events = []
+
+    def GetCursorPos(self, pointer):
+        pointer._obj.x, pointer._obj.y = 12, 34
+        return 1
+
+    def SetCursorPos(self, x, y):
+        self.events.append(('move', x, y))
+        return 1
+
+    def mouse_event(self, flags, *args):
+        self.events.append(('mouse', flags))
+
+    def keybd_event(self, vk, scan, flags, extra):
+        self.events.append(('key', vk, flags))
+
+
+class RuntimeTests(unittest.TestCase):
+    def test_focus_game_window_selects_nanogames_and_verifies_foreground(self):
+        class FakeFocusApi:
+            def __init__(self):
+                self.foreground = None
+                self.shown = []
+            def EnumWindows(self, callback, _):
+                callback(101, 0)
+                return 1
+            def IsWindowVisible(self, hwnd): return hwnd == 101
+            def GetWindowTextLengthW(self, hwnd): return len('Nanogames - Microsoft Edge')
+            def GetWindowTextW(self, hwnd, buffer, _):
+                ctypes.memmove(buffer, ctypes.create_unicode_buffer('Nanogames - Microsoft Edge'),
+                               ctypes.sizeof(ctypes.create_unicode_buffer('Nanogames - Microsoft Edge')))
+            def ShowWindow(self, hwnd, command): self.shown.append((hwnd, command))
+            def SetForegroundWindow(self, hwnd): self.foreground = hwnd; return True
+            def GetForegroundWindow(self): return self.foreground
+        api = FakeFocusApi()
+        with patch.object(clicker, 'user32', api), patch.object(clicker.time, 'sleep'):
+            self.assertTrue(clicker.focus_game_window())
+        self.assertEqual(api.shown, [(101, clicker.SW_RESTORE)])
+
+    def test_both_modes_reach_windows_mouse_api(self):
+        store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        store.set('classic_bet_point', [100, 200])
+        store.set('bet_points.red', [300, 400])
+        store.set('bet_point_monitor', 1)
+        grabber = SimpleNamespace(monitors=lambda: [{}, {'left': 50, 'top': 60}])
+        for mode, expected in [('classic', (150, 260)), ('turnbal', (350, 460))]:
+            with self.subTest(mode=mode):
+                api = FakeUser32()
+                engine = Engine(store, mode)
+                engine._record = Mock()
+                with patch.object(clicker, 'user32', api), patch.object(clicker.time, 'sleep'):
+                    self.assertTrue(engine._click('red', grabber))
+                self.assertEqual(api.events, [('move', *expected), ('mouse', 2),
+                                             ('mouse', 4), ('move', 12, 34)])
+                engine._record.assert_not_called()
+
+    def test_stake_typing_skips_the_decimal_separator_and_selects_first(self):
+        class KeyApi(FakeUser32):
+            pass
+        api = KeyApi()
+        with patch.object(clicker, 'user32', api), patch.object(clicker.time, 'sleep'):
+            clicker.set_numeric_value(100, 200, 16, digits_only=True)
+        keys = [event[1] for event in api.events if event[0] == 'key']
+        self.assertNotIn(0xBE, keys)
+        self.assertIn(ord('1'), keys)
+        self.assertEqual(keys[-1], 0x09)
+        # Ctrl+A must come before the digits, or the value is appended.
+        self.assertLess(keys.index(0x41), keys.index(ord('1')))
+        api.events.clear()
+        with patch.object(clicker, 'user32', api), patch.object(clicker.time, 'sleep'):
+            clicker.set_numeric_value(100, 200, 1.34)
+        self.assertIn(0xBE, [event[1] for event in api.events if event[0] == 'key'])
+
+    def test_cursor_failure_never_sends_click_and_keeps_error_code(self):
+        api = FakeUser32()
+        def fail(*args):
+            ctypes.set_last_error(5)
+            return 0
+        api.SetCursorPos = fail
+        with patch.object(clicker, 'user32', api):
+            with self.assertRaises(OSError) as caught:
+                clicker.click_point(100, 200)
+        self.assertEqual(caught.exception.winerror, 5)
+        self.assertEqual(api.events, [])
+
+    def test_capture_recreates_invalid_gdi_session(self):
+        first, second = Mock(), Mock()
+        for session in (first, second):
+            session.monitors = [{'left': 0, 'top': 0}]
+        first.grab.side_effect = ScreenShotError('BitBlt')
+        second.grab.return_value = np.ones((3, 4, 4), dtype=np.uint8)
+        with patch('cw.capture.mss.mss', side_effect=[first, second]), patch('cw.capture.time.sleep'):
+            pixels = Grabber().grab({'x': 0, 'y': 0, 'width': 4, 'height': 3})
+        self.assertEqual(pixels.shape, (3, 4, 3))
+        first.close.assert_called_once()
+        second.close.assert_not_called()
+
+    def test_persistent_capture_failure_stops_after_three_attempts(self):
+        sessions = [Mock() for _ in range(3)]
+        for session in sessions:
+            session.monitors = [{'left': 0, 'top': 0}]
+            session.grab.side_effect = ScreenShotError('BitBlt')
+        with patch('cw.capture.mss.mss', side_effect=sessions) as factory, patch('cw.capture.time.sleep'):
+            with self.assertRaises(ScreenShotError):
+                Grabber().grab({'width': 4, 'height': 3})
+        self.assertEqual(factory.call_count, 3)
+        for session in sessions:
+            session.close.assert_called_once()
+
+    def test_line_read_does_not_disable_next_full_detection(self):
+        reader = Reader.__new__(Reader)
+        reader._engine = Mock(return_value=SimpleNamespace(txts=['Bang @5.22x'], scores=[.99]))
+        pixels = np.zeros((70, 260, 3), dtype=np.uint8)
+        self.assertEqual(reader.read(pixels, single_line=True)[0], 'Bang @5.22x')
+        reader._engine.assert_called_with(pixels, use_det=False, use_cls=False)
+        reader.read(pixels)
+        reader._engine.assert_called_with(pixels, use_det=True, use_cls=True)
+
+    def test_stale_state_templates_are_rebased_to_the_current_region(self):
+        store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        store.set('result_region', {'monitor': 1, 'x': 400, 'y': 420,
+                                    'width': 260, 'height': 70})
+        with tempfile.TemporaryDirectory() as folder:
+            image = np.zeros((220, 403, 3), dtype=np.uint8)
+            image[57:127, 126:386] = 255
+            cv2.imwrite(str(Path(folder) / 'bang.png'), image)
+            with patch('cw.engine.CAL_DIR', Path(folder)), \
+                 patch('cw.engine.CAL_META', Path(folder) / 'meta.json'):
+                templates = Engine(store, 'classic')._load_templates()
+                self.assertEqual(templates['bang'].shape, (32, 64))
+                store.set('result_region', {'monitor': 1, 'x': 100, 'y': 100,
+                                            'width': 260, 'height': 70})
+                self.assertEqual(Engine(store, 'classic')._load_templates(), {})
+
+    def test_unchanged_history_skips_expensive_ocr_but_changes_are_read(self):
+        store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        store.set('history_region', {'width': 20, 'height': 10})
+        engine = Engine(store, 'classic')
+        grabber = Mock()
+        grabber.grab.return_value = np.zeros((10, 20, 3), dtype=np.uint8)
+        reader = Mock()
+        reader.read.return_value = ('1.20x 2.30x', [])
+        first = engine._read_charts(grabber, reader)
+        self.assertEqual(engine._read_charts(grabber, reader), first)
+        self.assertEqual(reader.read.call_count, 1)
+        grabber.grab.return_value = np.ones((10, 20, 3), dtype=np.uint8)
+        reader.read.return_value = ('2.30x 4.50x', [])
+        self.assertEqual(engine._read_charts(grabber, reader)[-1][0], 4.5)
+        self.assertEqual(reader.read.call_count, 2)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -28,6 +28,7 @@ from .settings import ROOT, Store
 
 CAL_DIR = ROOT / "calibration"
 SAMPLES = CAL_DIR / "samples.json"
+CAL_META = CAL_DIR / "meta.json"
 SLOTS = (("normal", "در حال اجرا"), ("bang", "BANG"), ("won", "YOU WON"))
 SLOT_NAMES = dict(SLOTS)
 X2_NAME = "x2 -- /2"
@@ -407,7 +408,7 @@ class MainWindow(QWidget):
 
         self.history_slot = RegionSlot(HISTORY_NAME)
         self.history_slot.requested.connect(self.pick_history)
-        history_hint = QLabel("تاریخچهٔ ۶تایی؛ جمع‌آوری تا ۱۰ نتیجه، سپس ۵ دست")
+        history_hint = QLabel("تاریخچهٔ ۶تایی؛ جمع‌آوری تا ۱۰ نتیجه، سپس ۶ دست با برنامهٔ ثابت")
         history_hint.setObjectName("cardHint")
         layout.addWidget(self.history_slot)
         layout.addWidget(history_hint)
@@ -631,6 +632,22 @@ class MainWindow(QWidget):
         self.message.setText(f"محل کلیک {COLOR_FA[color]} ذخیره شد: {center.x()}, {center.y()}")
 
 
+    def _save_calibration_source(self, key: str, region: dict) -> None:
+        """Record which result_region a state template was captured with."""
+        try:
+            meta = json.loads(CAL_META.read_text(encoding="utf-8"))
+            if not isinstance(meta, dict):
+                meta = {}
+        except Exception:
+            meta = {}
+        meta[key] = {name: int(region.get(name, 0))
+                     for name in ("x", "y", "width", "height")}
+        try:
+            CAL_META.write_text(json.dumps(meta, ensure_ascii=False, indent=2),
+                                encoding="utf-8")
+        except Exception:
+            pass
+
     def calibrate(self, key: str) -> None:
         if self.engine is not None:
             self.message.setText("اول STOP کنید، بعد کالیبره")
@@ -638,9 +655,11 @@ class MainWindow(QWidget):
         self.message.setText(f"کالیبره کردن {SLOT_NAMES[key]} …")
         self.repaint()
         try:
-            img = self.grabber.grab(self.store.get("result_region"))
+            region = self.store.get("result_region") or {}
+            img = self.grabber.grab(region)
             CAL_DIR.mkdir(parents=True, exist_ok=True)
             cv2.imwrite(str(CAL_DIR / f"{key}.png"), img)
+            self._save_calibration_source(key, region)
             if self.reader is None:
                 self.reader = Reader()
             text, _scores = self.reader.read(img)

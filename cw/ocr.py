@@ -94,13 +94,20 @@ class Reader:
     def __init__(self):
         from rapidocr import RapidOCR
 
-        self._engine = RapidOCR()
+        # Separate default ONNX pools for detection/classification/recognition
+        # oversubscribe the CPU and can miss the short between-round screen.
+        self._engine = RapidOCR(params={
+            "EngineConfig.onnxruntime.intra_op_num_threads": 2,
+            "EngineConfig.onnxruntime.inter_op_num_threads": 1,
+        })
 
-    def read(self, img: np.ndarray):
+    def read(self, img: np.ndarray, *, single_line: bool = False):
         if img is None or not getattr(img, "size", 0):
             return "", []
         try:
-            result = self._engine(img)
+            # RapidOCR keeps these flags between calls: always set both so a
+            # fast result read cannot disable detection for the history chart.
+            result = self._engine(img, use_det=not single_line, use_cls=not single_line)
         except Exception:
             return "", []
         texts, scores = [], []

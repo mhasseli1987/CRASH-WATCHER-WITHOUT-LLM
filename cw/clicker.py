@@ -4,7 +4,8 @@ from __future__ import annotations
 import ctypes
 import time
 
-user32 = ctypes.windll.user32
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
 LEFT_DOWN = 0x0002
 LEFT_UP = 0x0004
 MOUSEEVENTF_ABSOLUTE = 0x8000
@@ -13,16 +14,65 @@ SM_XVIRTUALSCREEN = 76
 SM_YVIRTUALSCREEN = 77
 SM_CXVIRTUALSCREEN = 78
 SM_CYVIRTUALSCREEN = 79
+SW_RESTORE = 9
+
+user32.EnumWindows.argtypes = [WNDENUMPROC, ctypes.c_void_p]
+user32.EnumWindows.restype = ctypes.c_bool
+user32.IsWindowVisible.argtypes = [ctypes.c_void_p]
+user32.IsWindowVisible.restype = ctypes.c_bool
+user32.GetWindowTextLengthW.argtypes = [ctypes.c_void_p]
+user32.GetWindowTextLengthW.restype = ctypes.c_int
+user32.GetWindowTextW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
+user32.GetWindowTextW.restype = ctypes.c_int
+user32.ShowWindow.argtypes = [ctypes.c_void_p, ctypes.c_int]
+user32.ShowWindow.restype = ctypes.c_bool
+user32.SetForegroundWindow.argtypes = [ctypes.c_void_p]
+user32.SetForegroundWindow.restype = ctypes.c_bool
+user32.GetForegroundWindow.restype = ctypes.c_void_p
 
 
 class POINT(ctypes.Structure):
     _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
 
 
+def focus_game_window() -> bool:
+    """Bring the visible Nanogames Edge window forward before screen reads."""
+    target = None
+
+    def visit(hwnd, _):
+        nonlocal target
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        length = user32.GetWindowTextLengthW(hwnd)
+        if length <= 0:
+            return True
+        title = ctypes.create_unicode_buffer(length + 1)
+        user32.GetWindowTextW(hwnd, title, len(title))
+        if "nanogames" in title.value.lower():
+            target = hwnd
+            return False
+        return True
+
+    user32.EnumWindows(WNDENUMPROC(visit), 0)
+    if not target:
+        return False
+    user32.ShowWindow(target, SW_RESTORE)
+    user32.SetForegroundWindow(target)
+    time.sleep(.12)
+    foreground = user32.GetForegroundWindow()
+    if foreground == target:
+        return True
+    title = ctypes.create_unicode_buffer(512)
+    user32.GetWindowTextW(foreground, title, len(title))
+    return "nanogames" in title.value.lower()
+
+
 def click_point(x: int, y: int, restore: bool = True, gap: float = 0.03) -> None:
     old = POINT()
-    user32.GetCursorPos(ctypes.byref(old))
-    user32.SetLastError(0)
+    ctypes.set_last_error(0)
+    if restore and not user32.GetCursorPos(ctypes.byref(old)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    ctypes.set_last_error(0)
     if not user32.SetCursorPos(int(x), int(y)):
         raise ctypes.WinError(ctypes.get_last_error())
     time.sleep(gap)
@@ -34,18 +84,33 @@ def click_point(x: int, y: int, restore: bool = True, gap: float = 0.03) -> None
         user32.SetCursorPos(old.x, old.y)
 
 
-def set_numeric_value(x: int, y: int, value) -> None:
-    """Focus a numeric input and replace its contents (user-started runtime)."""
+def _tap(vk: int, gap: float = .03) -> None:
+    user32.keybd_event(vk, 0, 0, 0)
+    time.sleep(gap)
+    user32.keybd_event(vk, 0, 0x0002, 0)
+    time.sleep(gap)
+
+
+def set_numeric_value(x: int, y: int, value, digits_only: bool = False) -> None:
+    """Focus a numeric input and replace its contents (user-started runtime).
+
+    The bet amount input drops a typed decimal point and clamps an appended
+    number, so a whole stake is typed as digits only and the field is given
+    time to register Ctrl+A before the first digit.
+    """
     click_point(x, y)
-    def key(vk, up=False):
-        user32.keybd_event(vk, 0, 0x0002 if up else 0, 0)
-    key(0x11)
-    key(0x41)
-    key(0x41, True)
-    key(0x11, True)
-    for char in format(value, 'f'):
-        vk = 0xBE if char == '.' else ord(char)
-        key(vk)
-        key(vk, True)
-    key(0x09)
-    key(0x09, True)
+    time.sleep(.2)
+    # Without a short pause the selection is ignored and typing appends to the
+    # old value instead of replacing it.
+    user32.keybd_event(0x11, 0, 0, 0)
+    user32.keybd_event(0x41, 0, 0, 0)
+    time.sleep(.05)
+    user32.keybd_event(0x41, 0, 0x0002, 0)
+    user32.keybd_event(0x11, 0, 0x0002, 0)
+    time.sleep(.15)
+    text = format(value, 'f')
+    if digits_only:
+        text = text.split('.')[0]
+    for char in text:
+        _tap(0xBE if char == '.' else ord(char))
+    _tap(0x09)

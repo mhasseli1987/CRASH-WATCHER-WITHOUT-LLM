@@ -26,6 +26,14 @@ DEFAULTS = {
     "bot_mode": "turnbal",
     "thresholds": {"red": 2.0, "yellow": 10.0},
     "cashout_target": 1.9,
+    # پیش‌بینی ۵ ضریب بعدی با Ollama محلی؛ کلیک بدون انتظار برای BANG.
+    "forecast": {
+        "enabled": False,
+        "model": "qwen3:1.7b",
+        "url": "http://127.0.0.1:11434/api/generate",
+        "horizon": 5,
+        "timeout": 20,
+    },
     "base_stakes": {},  # Captured once per mode, preserved between cycles/starts.
     "mode_regions": {},
     "min_gap": 2,

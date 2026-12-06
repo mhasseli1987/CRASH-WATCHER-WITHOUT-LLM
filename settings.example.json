@@ -107,10 +107,10 @@
       },
       "bet_stats_region": {
         "monitor": 1,
-        "x": 906,
-        "y": 845,
-        "width": 257,
-        "height": 40
+        "x": 900,
+        "y": 860,
+        "width": 330,
+        "height": 24
       }
     },
     "classic": {
@@ -130,12 +130,19 @@
       },
       "bet_stats_region": {
         "monitor": 1,
-        "x": 906,
-        "y": 845,
-        "width": 257,
-        "height": 40
+        "x": 900,
+        "y": 860,
+        "width": 330,
+        "height": 24
       }
     }
   },
-  "base_stakes": {}
+  "base_stakes": {},
+  "forecast": {
+    "enabled": true,
+    "model": "qwen3:1.7b",
+    "url": "http://127.0.0.1:11434/api/generate",
+    "horizon": 5,
+    "timeout": 20
+  }
 }

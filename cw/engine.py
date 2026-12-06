@@ -1,6 +1,7 @@
 """موتور پایش: خواندن ضریب، تشخیص BANG / YOU WON و اجرای قانون‌ها."""
 from __future__ import annotations
 
+import re
 import time
 import json
 from pathlib import Path
@@ -12,13 +13,18 @@ from PySide6.QtCore import QThread, Signal
 from .batch import Batch
 from .capture import Grabber, to_absolute
 from .charts import sync_history
-from .clicker import click_point, set_numeric_value
+from .clicker import click_point, focus_game_window, set_numeric_value
+from .forecast import Forecaster
+
 from .ocr import Reader, parse_result_multiplier, parse_multipliers, text_state, parse_amount, parse_bet_counts
 from .stakes import StakeProgression
 from .rules import classify, evaluate
 from .settings import ROOT
 
 CAL_DIR = ROOT / "calibration"
+CAL_META = CAL_DIR / "meta.json"
+# Layout the shipped bang/normal/won frames were captured with (403x220 box).
+LEGACY_RESULT_REGION = {"x": 274, "y": 363, "width": 403, "height": 220}
 THUMB = (64, 32)
 MATCH_MIN = 0.82
 BET_BUTTON_MIN = 0.58
@@ -37,6 +43,31 @@ def _score(a: np.ndarray, b: np.ndarray) -> float:
     return float((a * b).mean())
 
 
+def _calibration_meta() -> dict:
+    """Regions each state template was captured with, when recorded."""
+    try:
+        data = json.loads(CAL_META.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _rebase_template(img, source, region):
+    """Crop a stored template down to the current result_region, or None."""
+    try:
+        dx = int(region.get("x", 0)) - int(source.get("x", 0))
+        dy = int(region.get("y", 0)) - int(source.get("y", 0))
+        width = int(region.get("width") or 0)
+        height = int(region.get("height") or 0)
+    except (TypeError, ValueError):
+        return None
+    if width <= 0 or height <= 0 or dx < 0 or dy < 0:
+        return None
+    if dx + width > img.shape[1] or dy + height > img.shape[0]:
+        return None
+    return img[dy:dy + height, dx:dx + width]
+
+
 class Engine(QThread):
     reading = Signal(float, str)          # ضریب، حالت
     round_result = Signal(float, str)     # ضریب پایان دور، رنگ
@@ -53,6 +84,14 @@ class Engine(QThread):
         self._templates_at = 0.0
         self._bet_button_templates = None
         self._last_bet_round = -10**6
+        self._chart_image = None
+        self._chart_values = []
+        self._pending_entry = None
+        self._wait_reason = None
+        self._wait_at = 0.0
+        self.forecaster = Forecaster(self.store)
+        self._forecast_warned = False
+        self._cashout_for = None   # cash-out target already written to the site
 
     def stop(self) -> None:
         self._stop = True
@@ -64,6 +103,8 @@ class Engine(QThread):
             return self._templates
         self._templates_at = now
         templates = {}
+        region = self.store.get('result_region') or {}
+        meta = _calibration_meta()
         for key in ("normal", "bang", "won"):
             path = CAL_DIR / f"{key}.png"
             if not path.exists():
@@ -71,6 +112,16 @@ class Engine(QThread):
             img = cv2.imread(str(path))
             if img is None:
                 continue
+            width = int(region.get('width') or 0)
+            height = int(region.get('height') or 0)
+            if (img.shape[1], img.shape[0]) != (width, height):
+                # The frame was captured for another crop: rebase it onto the
+                # current region instead of discarding a usable calibration.
+                saved = meta.get(key) if isinstance(meta.get(key), dict) else LEGACY_RESULT_REGION
+                source = dict(saved, width=img.shape[1], height=img.shape[0])
+                img = _rebase_template(img, source, region)
+                if img is None:
+                    continue  # Calibration from an unrelated crop is not evidence.
             templates[key] = _thumb(img)
         self._templates = templates
         return templates
@@ -122,12 +173,18 @@ class Engine(QThread):
         if region and int(region.get("width") or 0) > 0:
             try:
                 image = grabber.grab(region)
-                # The history numbers are small; enlarging the crop improves OCR.
-                image = cv2.resize(image, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
-                text, _scores = reader.read(image)
+                if self._chart_image is not None and np.array_equal(image, self._chart_image):
+                    values = list(self._chart_values)
+                else:
+                    # The history numbers are small; enlarging the crop improves OCR.
+                    enlarged = cv2.resize(image, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+                    text, _scores = reader.read(enlarged)
+                    values = parse_multipliers(text, limit)
+                    if values:
+                        self._chart_image = image.copy()
+                        self._chart_values = list(values)
             except Exception:
-                text = ""
-            values = parse_multipliers(text, limit)
+                values = []
         if not values:
             return []
         red_thr, yellow_thr = self._thresholds()
@@ -166,12 +223,20 @@ class Engine(QThread):
             return True
         except Exception as exc:
             self.message.emit(f"کلیک ناموفق: {exc}")
+            self._record('click_failed', error=str(exc))
             return False
 
     def _record(self, event, **data):
         record = dict(time=time.time(), mode=self.mode, event=event, **data)
         with (ROOT / "session-events.jsonl").open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+    def _waiting(self, reason, message, **data):
+        now = time.monotonic()
+        if reason != self._wait_reason or now - self._wait_at >= 5:
+            self._wait_reason, self._wait_at = reason, now
+            self._record('waiting', reason=reason, **data)
+            self.message.emit(message)
 
     def _set_cashout(self, target, grabber, reader):
         region = self.store.get("classic_auto_cashout_region")
@@ -180,11 +245,26 @@ class Engine(QThread):
         point = (region['x'] + region['width'] // 3, region['y'] + region['height'] // 2)
         x, y = to_absolute(point, grabber.monitors(), int(region.get('monitor', 1)))
         set_numeric_value(x, y, target)
-        text, _ = reader.read(grabber.grab(region))
-        value = parse_result_multiplier(text)
+        value = self._read_cashout(grabber, reader, region)
         verified = value is not None and abs(value - target) < .011
         self._record('auto_cashout_setting', target=target, readback=value, verified=verified)
         return verified
+
+    @staticmethod
+    def _read_cashout(grabber, reader, region):
+        """Read the Auto cash out field back from the page.
+
+        OCR misses the small value when the whole wide field is cropped; the
+        value sits at its left edge, so only that part is enlarged.
+        """
+        image = grabber.grab(region)
+        if image is None or not getattr(image, 'size', 0):
+            return None
+        width = int(image.shape[1] * .45) or image.shape[1]
+        enlarged = cv2.resize(image[:, :width], None, fx=6, fy=6,
+                              interpolation=cv2.INTER_CUBIC)
+        text, _ = reader.read(enlarged)
+        return parse_result_multiplier(text)
 
     def _read_region_text(self, key, grabber, reader):
         region = self.store.get(f"mode_regions.{self.mode}.{key}")
@@ -194,16 +274,52 @@ class Engine(QThread):
         image = cv2.resize(image, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
         return reader.read(image)[0]
 
+    @staticmethod
+    def _counter_digits(mask, reader):
+        """OCR one colour-isolated counter value (green Win / orange Lose)."""
+        rows, columns = np.nonzero(mask)
+        if not len(columns):
+            return None
+        crop = mask[rows.min():rows.max() + 1, columns.min():columns.max() + 1]
+        enlarged = cv2.resize(crop, None, fx=8, fy=8, interpolation=cv2.INTER_NEAREST)
+        enlarged = cv2.copyMakeBorder(enlarged, 20, 20, 20, 20,
+                                      cv2.BORDER_CONSTANT, value=0)
+        text, _ = reader.read(cv2.cvtColor(enlarged, cv2.COLOR_GRAY2BGR))
+        digits = re.findall(r'\d+', str(text or ''))
+        return int(digits[0]) if len(digits) == 1 else None
+
     def _read_counts(self, grabber, reader):
         region = self.store.get(f'mode_regions.{self.mode}.bet_stats_region')
         if not region:
-            raise ValueError('ناحیهٔ Live Stats تنظیم نشده')
-        image = grabber.grab(region)
-        # The grey Win/Lose labels are low contrast on the dark panel.
-        bright = np.max(image, axis=2).astype('uint8')
+            # Counters only confirm an outcome; the caller decides what to do.
+            self._record('live_stats_missing')
+            return None
+        raw_image = grabber.grab(region)
+        # The values are colour coded and the labels are not: reading the digits
+        # alone keeps two-digit counts (10, 11, ...) from being mangled.
+        channels = raw_image.astype('int16')
+        blue, green, red = channels[:, :, 0], channels[:, :, 1], channels[:, :, 2]
+        win_mask = ((green > 90) & (green - red > 45) & (green - blue > 45))
+        lose_mask = ((red > 130) & (red - blue > 70) & (green > 50) & (green < 190)
+                     & (red - green > 40))
+        win = self._counter_digits(win_mask.astype('uint8') * 255, reader)
+        lose = self._counter_digits(lose_mask.astype('uint8') * 255, reader)
+        if win is not None and lose is not None:
+            return (win, lose)
+        # A dimmed panel can defeat the colour split; fall back to plain text.
+        bright = np.max(raw_image, axis=2).astype('uint8')
         mask = cv2.threshold(bright, 55, 255, cv2.THRESH_BINARY_INV)[1]
         image = cv2.cvtColor(cv2.resize(mask, None, fx=4, fy=4), cv2.COLOR_GRAY2BGR)
-        return parse_bet_counts(reader.read(image)[0])
+        text, _ = reader.read(image)
+        counts = parse_bet_counts(text)
+        if counts is not None:
+            return counts
+        # Thin coloured digits can survive thresholding badly; retry the crop raw.
+        raw = cv2.resize(raw_image, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+        text, _ = reader.read(raw)
+        counts = parse_bet_counts(text)
+        self._record('live_stats_unreadable', ocr_text=text)
+        return counts
 
     def _read_amount(self, grabber, reader):
         return parse_amount(self._read_region_text('amount_region', grabber, reader))
@@ -232,10 +348,27 @@ class Engine(QThread):
             return False
         point = (region['x'] + region['width'] // 3, region['y'] + region['height'] // 2)
         x, y = to_absolute(point, grabber.monitors(), int(region.get('monitor', 1)))
-        set_numeric_value(x, y, amount)
+        # The stake input accepts digits only; the read-back below rejects any
+        # value it clamped or ignored.
+        set_numeric_value(x, y, amount, digits_only=True)
         verified = self._read_amount(grabber, reader) == amount
         self._record('stake_setting', amount=str(amount), verified=verified)
         return verified
+
+    def _stage_entry(self, decision, amount, grabber, reader) -> None:
+        """Cash-out and stake work, done before the click needs to happen.
+
+        It runs while the prediction is still being computed (or right after
+        the previous outcome), so the click itself is only a mouse click.
+        """
+        if self.mode == 'classic' and self._cashout_for != decision.target:
+            if not self._enabled('cashout'):
+                raise ValueError('کش‌اوت کلاسیک خاموش است')
+            if not self._set_cashout(decision.target, grabber, reader):
+                raise ValueError('ثبت ضریب Auto cash out تأیید نشد')
+            self._cashout_for = decision.target
+        if not self._set_amount(amount, grabber, reader):
+            raise ValueError('ثبت مبلغ شرط تأیید نشد')
 
     # ── حلقهٔ اصلی ────────────────────────────────────────────────────────
     def run(self) -> None:
@@ -246,18 +379,21 @@ class Engine(QThread):
             self._record("error", error=str(exc))
 
     def _run_batch(self):
+        self.message.emit('آماده‌سازی پنجرهٔ Nanogames در Edge')
+        if not focus_game_window():
+            self.message.emit('پنجرهٔ Nanogames در پیش‌زمینه نیست؛ اجرا متوقف شد')
+            self._record('game_window_not_foreground')
+            return
         grabber, reader, batch = Grabber(), Reader(), Batch()
         stakes = self._start_stakes(grabber, reader)
         active = False
         entered_at = charts_at = 0.0
         candidate = None
         stable = 0
-        latest_fresh = False
         last_progress = -1
-        auto_configured = False
+        entry_staged = False
         entry_prepared = False
         baseline = None
-        pending_result = None
         counter_candidate = None
         counter_stable = 0
         confirmed = None
@@ -272,6 +408,12 @@ class Engine(QThread):
             if active:
                 confirmed = None
                 counts = self._read_counts(grabber, reader)
+                if counts is not None and baseline is None:
+                    # Live Stats was unreadable before the entry; adopt the first
+                    # usable read rather than dropping the placed bet.
+                    baseline = counts
+                    self._record('baseline_late', counts=list(counts))
+                    counts = None
                 if counts is not None:
                     delta = (counts[0] - baseline[0], counts[1] - baseline[1])
                     if delta not in ((0, 0), (1, 0), (0, 1)):
@@ -284,7 +426,7 @@ class Engine(QThread):
                         outcome = 'win' if delta == (1, 0) else 'loss'
                         confirmed = outcome
 
-            if now - charts_at >= .35:
+            if not batch.plan and now - charts_at >= .35:
                 charts_at = now
                 pairs = self._read_charts(grabber, reader)
                 if self.store.get('history_newest_first', False):
@@ -296,39 +438,43 @@ class Engine(QThread):
                 if pairs and stable >= 2:
                     fresh = batch.observe(pairs)
                     if fresh:
-                        if active and (len(fresh) > 1 or pending_result is not None):
-                            raise ValueError('پایان دست گم شده یا نتیجهٔ شرط قبلی تأیید نشده است')
-                        latest_fresh = True
                         self.history_seen.emit(list(batch.samples if not batch.plan else pairs))
                         for value, color in fresh:
                             self.round_result.emit(value, color)
-                        if active:
-                            pending_result = fresh[-1]
                     batch.prepare(self.mode, self._enabled, float(self.store.get('cashout_target', 1.9)))
+                    if (self.forecaster.enabled and batch.next
+                            and self.forecaster.request([value for value, _ in batch.samples])):
+                        self.message.emit('پیش‌بینی ۵ ضریب بعدی با Ollama…')
                     if not batch.plan and len(batch.samples) != last_progress:
                         last_progress = len(batch.samples)
                         self.message.emit(f'چرخه {cycle} — مشاهده {last_progress} از ۱۰')
 
-            if active and confirmed is not None and pending_result is not None:
+            if active and confirmed is not None:
                 next_amount = stakes.settle(confirmed)
                 batch.completed += 1
                 active = False
                 entry_prepared = False
+                self._pending_entry = None
                 self._record('outcome_confirmed', cycle=cycle, number=batch.completed,
-                             outcome=confirmed, result=pending_result[0],
+                             outcome=confirmed,
                              next_stake=str(next_amount), losses=stakes.losses)
                 # Set/read back the next amount before any further entry.
                 if not self._set_amount(next_amount, grabber, reader):
                     self.message.emit('ثبت مبلغ بعدی تأیید نشد؛ اجرا متوقف شد')
                     return
                 self.message.emit(f"{'برد' if confirmed == 'win' else 'باخت'} تأیید شد؛ مبلغ بعدی {next_amount}")
-                pending_result = confirmed = None
+                confirmed = None
+                # The stake was just written and read back: the next entry's
+                # inputs are ready, so its click is only a mouse click.
+                entry_staged = True
                 if batch.done:
-                    self._record('batch_finished', cycle=cycle, rounds_observed=5)
+                    self._record('batch_finished', cycle=cycle, rounds_observed=6)
                     batch.restart()
+                    candidate, stable = None, 0
+                    self._chart_image = None
                     cycle += 1
-                    latest_fresh = False
-                    auto_configured = False
+                    entry_staged = False
+                    self._cashout_for = None
                     last_progress = -1
                     self.message.emit(f'چرخه {cycle} — جمع‌آوری ۱۰ نتیجهٔ تازه')
                     continue
@@ -337,44 +483,105 @@ class Engine(QThread):
                 time.sleep(.1)
                 continue
 
+            if not active and batch.next:
+                if not entry_staged:
+                    # Slow input/OCR work happens while the prediction is still
+                    # being computed, never between its arrival and the click.
+                    self._stage_entry(batch.next, stakes.amount, grabber, reader)
+                    entry_staged = True
+                values = [value for value, _ in batch.samples]
+                forecast = self.forecaster.result(values)
+                failure = self.forecaster.failure(values)
+                if failure and not self._forecast_warned:
+                    self._forecast_warned = True
+                    self._record('forecast_failed', error=failure)
+                    self.message.emit('پیش‌بینی Ollama ناموفق بود؛ کلیک پس از تشخیص پایان دور')
+                if not forecast and not failure and self.forecaster.enabled:
+                    # The end-of-round screen cannot change the entry any more;
+                    # skipping its OCR keeps the click at the answer's arrival.
+                    self._waiting('waiting_forecast', '۱۰ نتیجه آماده؛ منتظر پیش‌بینی Ollama',
+                                  samples=len(batch.samples))
+                    time.sleep(.05)
+                    continue
+                if forecast:
+                    # Answer arrived: place the bet for the next round now instead
+                    # of waiting for the slow end-of-round screen. Colour and
+                    # target stay those of this cycle's rule; the prediction only
+                    # decides the moment.
+                    decision = batch.next
+                    ready_at = self.forecaster.ready_at(values)
+                    self.message.emit('پیش‌بینی: ' + ' · '.join(f'{value:.2f}×' for value in forecast))
+                    self.decision.emit(decision.title, decision.color, decision.target)
+                    if not self._click(decision.color, grabber):
+                        break
+                    active = True
+                    counter_candidate, counter_stable, confirmed = None, 0, None
+                    entered_at = time.monotonic()
+                    # The counters only guard the outcome; reading them after the
+                    # click keeps the click at the moment the answer arrived. A
+                    # bad read is adopted later as the baseline.
+                    baseline = self._read_counts(grabber, reader)
+                    self._record('entry_click', cycle=cycle, number=batch.completed + 1,
+                                 color=decision.color, target=decision.target,
+                                 stake=str(stakes.amount), source='forecast',
+                                 predictions=forecast,
+                                 click_after_prediction=(round(entered_at - ready_at, 2)
+                                                         if ready_at is not None else None),
+                                 baseline=list(baseline) if baseline is not None else None)
+                    self.message.emit(
+                        f'چرخه {cycle} — کلیک پیش‌بینی برای دست {batch.completed + 1} از ۶؛ مبلغ {stakes.amount}')
+                    continue
+
             img = grabber.grab(self.store.get('result_region'))
-            text, _ = reader.read(img)
+            text, _ = reader.read(img, single_line=True)
             value = parse_result_multiplier(text)
             state = text_state(text)
+            if state is None and isinstance(img, np.ndarray) and img.size:
+                state = self._match_state(img)
             if state is None and value is not None:
                 state = 'run'
             if state:
                 self.reading.emit(float(value or 0), state)
-            if (batch.next and latest_fresh and state == 'bang'
-                    and value is not None and batch.previous
-                    and abs(value - batch.previous[-1][0]) < .02):
+            if not batch.next:
+                self._waiting('collecting_history', f'جمع‌آوری تاریخچه: {len(batch.samples)} از ۱۰',
+                              samples=len(batch.samples))
+            elif state != 'bang':
+                pending = self.forecaster.enabled and not self.forecaster.result(
+                    [value for value, _ in batch.samples])
+                reason = 'waiting_forecast' if pending else 'waiting_end'
+                note = ('۱۰ نتیجه آماده؛ منتظر پیش‌بینی Ollama' if pending
+                        else '۱۰ نتیجه آماده؛ منتظر تشخیص پایان دور')
+                self._waiting(reason, note, state=state, result_text=text)
+            if batch.next and state == 'bang' and value is not None and not entry_prepared:
                 decision = batch.next
-                if not entry_prepared:
-                    if self.mode == 'classic':
-                        if not self._enabled('cashout'):
-                            raise ValueError('کش‌اوت کلاسیک خاموش است')
-                        if not auto_configured:
-                            if not self._set_cashout(decision.target, grabber, reader):
-                                raise ValueError('ثبت ضریب Auto cash out تأیید نشد')
-                            auto_configured = True
-                    if not self._set_amount(stakes.amount, grabber, reader):
-                        raise ValueError('ثبت مبلغ شرط تأیید نشد')
-                    baseline = self._read_counts(grabber, reader)
-                    if baseline is None or baseline != self._read_counts(grabber, reader):
-                        raise ValueError('شمارندهٔ برد/باخت از Live Stats خوانده نشد')
-                    entry_prepared = True
-                    continue  # Recheck the end screen after input/OCR work.
+                # Latch the decided entry: the end screen can pass while the
+                # cash-out, stake and counter work below runs.
+                self._pending_entry = decision
+                self._stage_entry(decision, stakes.amount, grabber, reader)
+                baseline = self._read_counts(grabber, reader)
+                if baseline is not None and self._read_counts(grabber, reader) != baseline:
+                    self._record('counts_unstable')
+                    baseline = None
+                if baseline is None:
+                    # The counters confirm the outcome only; one bad read must
+                    # not drop an entry that was already decided.
+                    self._record('counts_unavailable')
+                    self.message.emit('شمارندهٔ Live Stats خوانده نشد؛ ورود بدون تأیید نتیجه ادامه می‌یابد')
+                entry_prepared = True
+                continue  # Recheck the end screen after input/OCR work.
+
+            if entry_prepared and self._pending_entry is not None:
+                decision = self._pending_entry
                 self.decision.emit(decision.title, decision.color, decision.target)
                 if not self._click(decision.color, grabber):
                     break
+                self._pending_entry = None
                 active = True
                 counter_candidate, counter_stable, confirmed = None, 0, None
-                pending_result = None
                 entered_at = time.monotonic()
-                latest_fresh = False
                 self._record('entry_click', cycle=cycle, number=batch.completed + 1,
                              color=decision.color, target=decision.target, stake=str(stakes.amount),
-                             baseline=list(baseline))
-                self.message.emit(f'چرخه {cycle} — کلیک دست {batch.completed + 1} از ۵؛ مبلغ {stakes.amount}')
+                             baseline=list(baseline) if baseline is not None else None)
+                self.message.emit(f'چرخه {cycle} — کلیک دست {batch.completed + 1} از ۶؛ مبلغ {stakes.amount}')
             time.sleep(max(.05, float(self.store.get('interval_ms', 250)) / 1000))
         self.message.emit('اجرا با STOP متوقف شد')

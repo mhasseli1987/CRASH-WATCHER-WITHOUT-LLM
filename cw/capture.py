@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import numpy as np
+import time
 
 try:
     import mss
@@ -70,8 +71,19 @@ class Grabber:
         return self.sct.monitors
 
     def grab(self, region: dict) -> np.ndarray:
-        box = to_box(region, self.monitors())
-        shot = self.sct.grab(box)
-        frame = np.asarray(shot)
-        # MSS returns BGRA; OpenCV and the color detector expect BGR.
-        return frame[:, :, :3].copy()
+        for attempt in range(3):
+            try:
+                box = to_box(region, self.monitors())
+                shot = self.sct.grab(box)
+                frame = np.asarray(shot)
+                # MSS returns BGRA; OpenCV and the color detector expect BGR.
+                return frame[:, :, :3].copy()
+            except mss.exception.ScreenShotError:
+                # Display changes can invalidate the cached Windows GDI handles.
+                # Recreate them in this same worker thread; never reuse old pixels.
+                if self._sct is not None:
+                    self._sct.close()
+                    self._sct = None
+                if attempt == 2:
+                    raise
+                time.sleep(.1)

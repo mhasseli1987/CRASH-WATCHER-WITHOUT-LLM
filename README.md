@@ -1,7 +1,7 @@
 # Crash Watcher — WITHOUT LLM
 
 Run `Run.bat`, choose TURNBAL or CLASSIC, then use START/STOP.
-The loop observes 10 results, plays 5 rounds with the prepared plan, then repeats
+The loop observes 10 results, plays 6 rounds with the prepared plan, then repeats
 with 10 new observations until STOP. A confirmed loss doubles the next amount;
 a confirmed win resets it to the saved base amount.
 
