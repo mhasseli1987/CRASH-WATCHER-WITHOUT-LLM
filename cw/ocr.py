@@ -46,15 +46,27 @@ def amount_matches(text, expected) -> bool:
 
 
 def parse_wallet(text):
-    """Wallet balance from the header badge, e.g. '1 DOGE Wallet 9.1542246'."""
+    """Wallet balance from the header badge, e.g. '1 DOGE Wallet 9.1542246'.
+
+    The badge crop also catches neighbouring numbers (a price, a multiplier),
+    so the balance is found by its label first and by its decimal length
+    second. Giving up on the whole read because of one stray number is what
+    left a placed bet looking unsettled.
+    """
     cleaned = str(text or '').replace(',', '.')
     match = re.search(r'wallet\s*[:：]?\s*(\d+\.\d+)', cleaned, re.I)
     if match:
         return float(match.group(1))
+    for code in ('DOGE', 'TRX', 'USDT', 'BTC', 'ETH', 'LTC'):
+        match = re.search(rf'{code}\s*[:：]?\s*(\d+\.\d+)', cleaned, re.I)
+        if match:
+            return float(match.group(1))
     decimals = [token for token in NUMBER.findall(cleaned) if '.' in token]
-    if len(decimals) != 1:
+    if not decimals:
         return None
-    value = float(decimals[0])
+    # The balance carries more decimals than any other number in the badge.
+    token = max(decimals, key=lambda item: len(item.split('.')[1]))
+    value = float(token)
     return value if value > 0 else None
 
 

@@ -32,6 +32,15 @@ BET_BUTTON_MIN = 0.58
 BET_BUTTON_MARGIN = 0.06
 # How many times one entry may be re-staged before the session gives up on it.
 STAGING_ATTEMPTS = 6
+# A wallet delta smaller than this is noise, not money that moved. OCR drops
+# the last digit of the balance now and then; that jitter must not stop a bet
+# from ever looking settled.
+BALANCE_EPS = 1e-5
+# Seconds with an unmoved wallet before the bet button decides if a bet exists.
+STUCK_AFTER = 45.0
+# The site's own button labels: a queued bet can be cancelled, an empty one is a bet.
+BET_QUEUED_WORDS = ('cancel', 'cacel', 'cance', 'canel')
+BET_OPEN_WORDS = ('bet',)
 STATE_OF = {"normal": "run", "bang": "bang", "won": "won"}
 
 
@@ -211,6 +220,33 @@ class Engine(QThread):
 
     def _button_region(self):
         return self.store.get(f"mode_regions.{self.mode}.bet_button_region") or self.store.get("bet_button_region")
+
+    def _button_text(self, grabber, reader) -> str:
+        """What the bet button says right now (its own label is the proof)."""
+        region = self._button_region()
+        if not region:
+            return ''
+        image = grabber.grab(region)
+        if image is None or not getattr(image, 'size', 0):
+            return ''
+        enlarged = cv2.resize(image, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+        return reader.read(enlarged)[0].lower()
+
+    def _bet_state(self, grabber, reader):
+        """queued (a bet is in), open (the button would place one), or None.
+
+        This is how a click that the site never took is told apart from a bet
+        that is still waiting for its round: the button shows a cancel action
+        only while a bet is queued.
+        """
+        text = self._button_text(grabber, reader)
+        if not text:
+            return None
+        if any(word in text for word in BET_QUEUED_WORDS):
+            return 'queued'
+        if any(word in text for word in BET_OPEN_WORDS):
+            return 'open'
+        return None
 
     def _click(self, color: str, grabber) -> bool:
         if self._stop:
@@ -461,43 +497,82 @@ class Engine(QThread):
         active_target = None
         cycle = 1
         staging_failures = 0
+        open_reads = 0
         self.message.emit(f"چرخه ۱ — جمع‌آوری {observe_count} نتیجه؛ پایه {stakes.base}")
         while not self._stop:
             now = time.monotonic()
-            # A crash round can legitimately run for minutes when the multiplier
-            # flies high; the bot must not give up on its own bet in that time.
-            if active and now - entered_at > 360:
-                self._exit_reason = 'round_timeout'
-                self._record('round_timeout', cycle=cycle)
-                self.message.emit('نتیجهٔ شرط خود ربات تأیید نشد؛ اجرا متوقف شد')
-                return
             if active:
                 confirmed = None
-                if now - active_notice_at >= 10:
-                    # A silent wait looks like a dead bot; say the round is
-                    # still running so the run is not stopped by hand.
-                    active_notice_at = now
-                    self._say(f'در انتظار پایان دور شرط — {int(now - entered_at)} ثانیه')
                 balance = self._read_balance(grabber, reader)
                 if balance is not None and baseline is None:
                     # The header was unreadable before the entry; adopt the first
                     # usable read rather than dropping the placed bet.
                     baseline = balance
                     self._record('baseline_late', balance=balance)
+                stake_now = float(stakes.amount)
+                settle_ready = False
                 if baseline is not None and balance is not None:
-                    if balance == settle_candidate:
+                    if (settle_candidate is not None
+                            and abs(balance - settle_candidate) <= BALANCE_EPS):
                         settle_stable += 1
                     else:
                         settle_candidate, settle_stable = balance, 1
-                    # Wait for the end screen too: an early win must not start the
-                    # next bet in the middle of the running round.
+                    settle_ready = settle_stable >= 2
+                round_over = False
+                if settle_ready:
+                    # The end screen is needed for a loss (the stake leaves the
+                    # wallet at the start of the round); a cash-out credit, on the
+                    # other hand, is final the moment the wallet shows it, so a
+                    # round that flies for minutes does not park the session.
                     result_img = grabber.grab(self.store.get('result_region'))
                     if result_img is None or not getattr(result_img, 'size', 0):
                         result_img = np.zeros((1, 1, 3), 'uint8')
                     result_text, _ = reader.read(result_img, single_line=True)
-                    if settle_stable >= 2 and text_state(result_text) == 'bang':
-                        confirmed = self._settled_outcome(
-                            baseline, balance, float(stakes.amount), active_target)
+                    round_over = text_state(result_text) == 'bang'
+                    outcome = self._settled_outcome(
+                        baseline, balance, stake_now, active_target)
+                    if outcome == 'win' or round_over:
+                        confirmed = outcome
+                if (confirmed is None and round_over and baseline is not None
+                        and abs(balance - baseline) > BALANCE_EPS):
+                    # A delta that is neither the stake nor the payout is a
+                    # misread; keep the stake and carry on with the run.
+                    self._record('round_unknown', cycle=cycle,
+                                 delta=round(balance - baseline, 8))
+                    self._say('نتیجهٔ این دست خوانده نشد؛ با همین مبلغ ادامه می‌دهم')
+                    baseline = balance
+                    active = False
+                    entry_staged = False
+                    entry_prepared = False
+                    self._pending_entry = None
+                    open_reads = 0
+                    continue
+                if (active and now - entered_at > STUCK_AFTER
+                        and baseline is not None and balance is not None
+                        and abs(balance - baseline) <= BALANCE_EPS):
+                    # Long rounds and reconnecting pages are legitimate waits; a
+                    # bet that is no longer on the site is not. The wait is long
+                    # enough that a bet queued for the next round has already
+                    # been deducted, so this cannot cancel it by mistake.
+                    if self._bet_state(grabber, reader) == 'open':
+                        open_reads += 1
+                        if open_reads >= 2:
+                            self._record('bet_missing', cycle=cycle,
+                                         elapsed=round(now - entered_at, 1))
+                            self._say('شرط روی سایت نیست؛ دوباره کلیک می‌شود')
+                            active = False
+                            entry_staged = False
+                            entry_prepared = False
+                            self._pending_entry = None
+                            open_reads = 0
+                            continue
+                    else:
+                        open_reads = 0
+                if now - active_notice_at >= 10:
+                    # A silent wait looks like a dead bot; say the round is
+                    # still running so the run is not stopped by hand.
+                    active_notice_at = now
+                    self._say(f'در انتظار پایان دور شرط — {int(now - entered_at)} ثانیه')
 
             if not batch.plan and now - charts_at >= .35:
                 charts_at = now
@@ -631,6 +706,7 @@ class Engine(QThread):
                     active_target = decision.target
                     settle_candidate, settle_stable, confirmed = None, 0, None
                     entered_at = active_notice_at = time.monotonic()
+                    open_reads = 0
                     # A prediction places several bets; only the first click waits
                     # for it, so later rounds leave the delay empty.
                     if not self._forecast_measured and ready_at is not None:
@@ -707,6 +783,7 @@ class Engine(QThread):
                 active_target = decision.target
                 settle_candidate, settle_stable, confirmed = None, 0, None
                 entered_at = active_notice_at = time.monotonic()
+                open_reads = 0
                 self._record('entry_click', cycle=cycle, number=batch.completed + 1,
                              color=decision.color, target=decision.target, stake=str(stakes.amount),
                              baseline=baseline)

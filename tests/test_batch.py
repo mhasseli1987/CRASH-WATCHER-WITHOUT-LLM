@@ -181,6 +181,10 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(parse_wallet('1 DOGE Wallet 9.1542246'), 9.1542246)
         self.assertEqual(parse_wallet('Wallet 10.682456'), 10.682456)
         self.assertIsNone(parse_wallet('1 DOGE Wallet'))
+        # The badge crop catches a price or a multiplier beside the balance; a
+        # whole read is not thrown away because of one stray number.
+        self.assertEqual(parse_wallet('DOGE 120.199162 0.57'), 120.199162)
+        self.assertEqual(parse_wallet('DOGE 96.9991624 15.2'), 96.9991624)
 
     def test_balance_delta_is_the_settled_outcome(self):
         self.assertEqual(Engine._settled_outcome(10.0, 10.096, .2, 1.48), 'win')
@@ -325,39 +329,96 @@ class BatchTests(unittest.TestCase):
         batch.observe(seq[5:11])
         self.assertEqual(batch.samples, seq[10:11])
 
-    def test_unsettled_or_unknown_balance_change_never_doubles_or_reenters(self):
-        for unknown in (False, True):
-            clock, clicks, events = [0.0], [], []
-            seq = [pair(1 + i*.13) for i in range(100)]
-            engine = Engine(new_store(), 'turnbal')
-            stakes = StakeProgression('8')
-            engine._start_stakes = lambda *_: stakes
-            engine._read_charts = lambda *_: seq[int(clock[0]//5):int(clock[0]//5)+6]
-            engine._click = lambda *_: clicks.append(clock[0]) or True
-            engine._set_amount = lambda *_: True
-            # A delta that is neither the stake nor the payout is a misread: no
-            # outcome may be invented from it.
-            engine._read_balance = lambda *_: 100.07 if unknown and clicks else 100.0
-            engine._record = lambda event, **data: events.append(event)
-            class Grabber:
-                def grab(self, region): return None
-            class Reader:
-                def read(self, area, **kwargs):
-                    i = int(clock[0]//5)
-                    return f'Bang @{seq[i+5][0]:.2f}x', []
-            def sleep(seconds):
-                clock[0] += seconds
-                # The round timeout allows for genuinely long crash rounds.
-                if clock[0] > 420:
-                    raise AssertionError('timeout did not stop')
-            with patch('cw.engine.Grabber', Grabber), patch('cw.engine.Reader', Reader), \
-                 patch('cw.engine.focus_game_window', return_value=True), \
-                 patch('cw.engine.time.monotonic', lambda: clock[0]), patch('cw.engine.time.sleep', sleep):
-                engine._run_batch()
-                self.assertIn('round_timeout', events)
-            self.assertEqual(len(clicks), 1)
-            self.assertEqual(stakes.amount, Decimal(8))
-            self.assertNotIn('outcome_confirmed', events)
+    def test_unexpected_wallet_delta_never_invents_an_outcome(self):
+        clock, clicks, events = [0.0], [], []
+        seq = [pair(1 + i*.13) for i in range(100)]
+        engine = Engine(new_store(), 'turnbal')
+        stakes = StakeProgression('8')
+        engine._start_stakes = lambda *_: stakes
+        engine._read_charts = lambda *_: seq[int(clock[0]//5):int(clock[0]//5)+6]
+        engine._click = lambda *_: clicks.append(clock[0]) or True
+        engine._set_amount = lambda *_: True
+        # A delta that is neither the stake nor the payout is a misread: no
+        # outcome may be invented from it, and the run must not end over it.
+        engine._read_balance = lambda *_: 100.07 if clicks else 100.0
+
+        def record(event, **data):
+            events.append(event)
+            if event == 'round_unknown':
+                engine.stop()
+
+        engine._record = record
+
+        class Grabber:
+            def grab(self, region): return None
+
+        class Reader:
+            def read(self, area, **kwargs):
+                i = int(clock[0]//5)
+                return f'Bang @{seq[i+5][0]:.2f}x', []
+
+        def sleep(seconds):
+            clock[0] += seconds
+            if clock[0] > 120:
+                raise AssertionError('unknown outcome was never recovered')
+
+        with patch('cw.engine.Grabber', Grabber), patch('cw.engine.Reader', Reader), \
+             patch('cw.engine.focus_game_window', return_value=True), \
+             patch('cw.engine.time.monotonic', lambda: clock[0]), patch('cw.engine.time.sleep', sleep):
+            engine._run_batch()
+        self.assertIn('round_unknown', events)
+        self.assertNotIn('outcome_confirmed', events)
+        self.assertEqual(stakes.amount, Decimal(8))
+
+    def test_bet_the_site_never_took_is_clicked_again(self):
+        """A round ended with the wallet untouched: the bet never existed."""
+        clock, clicks, events = [0.0], [], []
+        seq = [pair(1 + i*.13) for i in range(100)]
+        engine = Engine(new_store(), 'turnbal')
+        engine._start_stakes = lambda *_: StakeProgression('8')
+        engine._read_charts = lambda *_: seq[int(clock[0]//5):int(clock[0]//5)+6]
+        engine._set_amount = lambda *_: True
+        engine._read_balance = lambda *_: 100.0
+        engine.store.set('bet_button_region',
+                         {'monitor': 1, 'x': 423, 'y': 736, 'width': 258, 'height': 40})
+
+        def click(color, _):
+            clicks.append(clock[0])
+            if len(clicks) == 2:
+                engine.stop()
+            return True
+
+        engine._click = click
+        engine._record = lambda event, **data: events.append(event)
+
+        class Grabber:
+            def grab(self, region):
+                if not region:
+                    return None
+                if int(region.get('width', 0)) == 258:
+                    return np.zeros((40, 258, 3), dtype=np.uint8)
+                return np.zeros((70, 260, 3), dtype=np.uint8)
+
+        class Reader:
+            def read(self, area, **kwargs):
+                # The button crop is enlarged; the result crop is read as is.
+                if area.shape[1] == 516:
+                    return 'Bet (Next round)', []
+                return 'Bang @2.00x', []
+
+        def sleep(seconds):
+            clock[0] += seconds
+            if clock[0] > 120:
+                raise AssertionError('a bet that never existed was waited for')
+
+        with patch('cw.engine.Grabber', Grabber), patch('cw.engine.Reader', Reader), \
+             patch('cw.engine.focus_game_window', return_value=True), \
+             patch('cw.engine.time.monotonic', lambda: clock[0]), patch('cw.engine.time.sleep', sleep):
+            engine._run_batch()
+        self.assertIn('bet_missing', events)
+        self.assertIn('entry_click', events)
+        self.assertEqual(len(clicks), 2)
+        self.assertNotIn('outcome_confirmed', events)
 
 
 if __name__ == '__main__':
