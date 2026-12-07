@@ -59,7 +59,7 @@ class BatchTests(unittest.TestCase):
                 return '100.00x', []
         with patch('cw.engine.set_numeric_value') as set_value:
             self.assertFalse(engine._set_cashout(1.9, Fake(), Fake()))
-            set_value.assert_called_once()
+            set_value.assert_called()
 
     def test_doubled_stake_is_typed_once_and_survives_a_missed_read(self):
         engine = Engine(new_store(), 'classic')

@@ -245,10 +245,22 @@ class Engine(QThread):
             return False
         point = (region['x'] + region['width'] // 3, region['y'] + region['height'] // 2)
         x, y = to_absolute(point, grabber.monitors(), int(region.get('monitor', 1)))
-        set_numeric_value(x, y, target)
-        value = self._read_cashout(grabber, reader, region)
-        verified = value is not None and abs(value - target) < .011
-        self._record('auto_cashout_setting', target=target, readback=value, verified=verified)
+        # A single unreadable OCR pass must not fail a correct cash-out setting,
+        # so the read-back is retried before the value is rejected.
+        verified = False
+        for _attempt in range(2):
+            if self._stop:
+                return False
+            set_numeric_value(x, y, target)
+            for _read in range(3):
+                value = self._read_cashout(grabber, reader, region)
+                if value is not None and abs(value - target) < .011:
+                    verified = True
+                    break
+                time.sleep(.15)
+            if verified:
+                break
+        self._record('auto_cashout_setting', target=target, readback=None, verified=verified)
         return verified
 
     @staticmethod
