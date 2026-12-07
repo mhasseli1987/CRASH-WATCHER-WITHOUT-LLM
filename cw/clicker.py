@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ctypes
 import time
+from decimal import Decimal
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
@@ -91,12 +92,24 @@ def _tap(vk: int, gap: float = .03) -> None:
     time.sleep(gap)
 
 
-def set_numeric_value(x: int, y: int, value, digits_only: bool = False) -> None:
+def amount_text(value) -> str:
+    """The stake exactly as it will be read back: 0.400000000 -> '0.4'.
+
+    Trailing zeros must go (the site limits the decimals it shows) but the
+    point stays: typing digits only turned a 0.4 stake into 0.
+    """
+    if isinstance(value, int):
+        return str(value)
+    if not isinstance(value, Decimal):
+        value = Decimal(str(value))
+    return format(value.normalize(), 'f')
+
+
+def set_numeric_value(x: int, y: int, value) -> None:
     """Focus a numeric input and replace its contents (user-started runtime).
 
-    The bet amount input drops a typed decimal point and clamps an appended
-    number, so a whole stake is typed as digits only and the field is given
-    time to register Ctrl+A before the first digit.
+    The field is given time to register Ctrl+A before the first digit, or the
+    typed value is appended to the old one instead of replacing it.
     """
     click_point(x, y)
     time.sleep(.2)
@@ -108,9 +121,6 @@ def set_numeric_value(x: int, y: int, value, digits_only: bool = False) -> None:
     user32.keybd_event(0x41, 0, 0x0002, 0)
     user32.keybd_event(0x11, 0, 0x0002, 0)
     time.sleep(.15)
-    text = format(value, 'f')
-    if digits_only:
-        text = text.split('.')[0]
-    for char in text:
+    for char in amount_text(value):
         _tap(0xBE if char == '.' else ord(char))
     _tap(0x09)

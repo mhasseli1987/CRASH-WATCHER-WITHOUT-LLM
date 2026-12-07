@@ -61,6 +61,26 @@ class BatchTests(unittest.TestCase):
             self.assertFalse(engine._set_cashout(1.9, Fake(), Fake()))
             set_value.assert_called_once()
 
+    def test_doubled_stake_is_typed_once_and_survives_a_missed_read(self):
+        engine = Engine(new_store(), 'classic')
+        engine._record = lambda *_args, **_kwargs: None
+        engine.store.set('mode_regions.classic.amount_region',
+                         {'monitor': 1, 'x': 268, 'y': 877, 'width': 130, 'height': 25})
+        typed = []
+        # The field still shows the old stake, then OCR misses once.
+        reads = iter([Decimal('0.2'), None, Decimal('0.4')])
+        engine._read_amount = lambda *_args: next(reads)
+
+        class Fake:
+            def monitors(self):
+                return [{}, {'left': 0, 'top': 0}]
+
+        with patch('cw.engine.set_numeric_value',
+                   side_effect=lambda _x, _y, value: typed.append(value)), \
+             patch('cw.engine.time.sleep'):
+            self.assertTrue(engine._set_amount(Decimal('0.400000000'), Fake(), Fake()))
+        self.assertEqual(typed, [Decimal('0.400000000')])
+
     def test_overlap_duplicates_and_freeze(self):
         batch = Batch()
         seq = [pair(1 + i * .13) for i in range(20)]

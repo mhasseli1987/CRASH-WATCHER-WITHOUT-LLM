@@ -1,6 +1,7 @@
 import ctypes
 import tempfile
 import unittest
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -75,22 +76,24 @@ class RuntimeTests(unittest.TestCase):
                                              ('mouse', 4), ('move', 12, 34)])
                 engine._record.assert_not_called()
 
-    def test_stake_typing_skips_the_decimal_separator_and_selects_first(self):
-        class KeyApi(FakeUser32):
-            pass
-        api = KeyApi()
+    def test_stake_typing_keeps_the_point_and_drops_the_trailing_zeros(self):
+        api = FakeUser32()
         with patch.object(clicker, 'user32', api), patch.object(clicker.time, 'sleep'):
-            clicker.set_numeric_value(100, 200, 16, digits_only=True)
-        keys = [event[1] for event in api.events if event[0] == 'key']
-        self.assertNotIn(0xBE, keys)
-        self.assertIn(ord('1'), keys)
+            clicker.set_numeric_value(100, 200, Decimal('0.400000000'))
+        keys = [event[1] for event in api.events if event[0] == 'key' and not event[2]]
+        typed = [key for key in keys if key not in (0x11, 0x41, 0x09)]
+        # The doubled stake has to reach the field as 0.4, never as 0.
+        self.assertEqual(typed, [ord('0'), 0xBE, ord('4')])
         self.assertEqual(keys[-1], 0x09)
         # Ctrl+A must come before the digits, or the value is appended.
-        self.assertLess(keys.index(0x41), keys.index(ord('1')))
+        self.assertLess(keys.index(0x41), keys.index(ord('0')))
         api.events.clear()
         with patch.object(clicker, 'user32', api), patch.object(clicker.time, 'sleep'):
-            clicker.set_numeric_value(100, 200, 1.34)
-        self.assertIn(0xBE, [event[1] for event in api.events if event[0] == 'key'])
+            clicker.set_numeric_value(100, 200, 16)
+        keys = [event[1] for event in api.events if event[0] == 'key' and not event[2]]
+        self.assertNotIn(0xBE, keys)
+        self.assertEqual([key for key in keys if key not in (0x11, 0x41, 0x09)],
+                         [ord('1'), ord('6')])
 
     def test_cursor_failure_never_sends_click_and_keeps_error_code(self):
         api = FakeUser32()

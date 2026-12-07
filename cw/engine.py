@@ -338,10 +338,20 @@ class Engine(QThread):
             return False
         point = (region['x'] + region['width'] // 3, region['y'] + region['height'] // 2)
         x, y = to_absolute(point, grabber.monitors(), int(region.get('monitor', 1)))
-        # The stake input accepts digits only; the read-back below rejects any
-        # value it clamped or ignored.
-        set_numeric_value(x, y, amount, digits_only=True)
-        verified = self._read_amount(grabber, reader) == amount
+        # A single unreadable OCR pass must not fail a stake that was typed
+        # correctly, so the read-back is retried before the value is rejected.
+        verified = False
+        for _attempt in range(2):
+            if self._stop:
+                return False
+            set_numeric_value(x, y, amount)
+            for _read in range(3):
+                if self._read_amount(grabber, reader) == amount:
+                    verified = True
+                    break
+                time.sleep(.15)
+            if verified:
+                break
         self._record('stake_setting', amount=str(amount), verified=verified)
         return verified
 
