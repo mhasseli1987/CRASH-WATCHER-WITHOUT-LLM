@@ -114,7 +114,7 @@ class EarlyClickTests(unittest.TestCase):
         engine._start_stakes = lambda *_: StakeProgression("8")
         engine._read_charts = lambda *_: seq[:10]
         engine._set_amount = lambda *_: True
-        engine._read_counts = lambda *_: (0, 0)
+        engine._read_balance = lambda *_: 100.0
 
     def test_forecast_clicks_without_waiting_for_bang_screen(self):
         engine = Engine(new_store(), "turnbal")
@@ -137,7 +137,7 @@ class EarlyClickTests(unittest.TestCase):
         seq = [pair(1.0)] * 7 + [(5.0, "green"), (12.0, "yellow"), (1.5, "red")]
         engine._read_charts = lambda *_: seq
         engine._set_amount = lambda *_: True
-        engine._read_counts = lambda *_: (0, 0)
+        engine._read_balance = lambda *_: 100.0
         # Every predicted value is below 2.0, i.e. red if the model decided.
         engine.forecaster = StubForecast([1.2, 1.2, 1.19, 1.21, 1.18])
         clicks, events = [], []
@@ -148,7 +148,7 @@ class EarlyClickTests(unittest.TestCase):
         self.assertEqual(entry["color"], "green")
         self.assertEqual(entry["predictions"], [1.2, 1.2, 1.19, 1.21, 1.18])
 
-    def test_click_is_not_delayed_by_stake_or_counter_work(self):
+    def test_click_is_not_delayed_by_stake_or_balance_work(self):
         engine = Engine(new_store(), "turnbal")
         self.prepare(engine)
         engine.forecaster = StubForecast([1.2, 1.3, 1.15, 2.5, 1.05])
@@ -158,9 +158,9 @@ class EarlyClickTests(unittest.TestCase):
             order.append("amount")
             return True
 
-        def counts(*_args):
-            order.append("counts")
-            return (0, 0)
+        def balance(*_args):
+            order.append("balance")
+            return 100.0
 
         def click(_color, _grabber):
             order.append("click")
@@ -168,15 +168,34 @@ class EarlyClickTests(unittest.TestCase):
             return True
 
         engine._set_amount = amount
-        engine._read_counts = counts
+        engine._read_balance = balance
         clicks, events = [], []
         run_engine(engine, "Starts in 5.2 s", clicks, events, click=click)
         self.assertIn("click", order)
-        self.assertIn("counts", order)
-        # Stake/cash-out inputs are prepared before the answer arrives, and the
-        # counter read is moved behind the click.
-        self.assertLess(order.index("amount"), order.index("click"))
-        self.assertLess(order.index("click"), order.index("counts"))
+        self.assertIn("balance", order)
+        # Stake/cash-out inputs are prepared before the answer arrives; the
+        # balance is read just before the click because the site deducts the
+        # stake with the bet.
+        self.assertLess(order.index("amount"), order.index("balance"))
+        self.assertLess(order.index("balance"), order.index("click"))
+
+    def test_balance_is_cached_for_the_next_entry(self):
+        engine = Engine(new_store(), "classic")
+        reads = []
+        engine._read_balance = lambda *_: reads.append(1) or 12.5
+
+        class Grabber:
+            def grab(self, region):
+                return None
+
+        class Reader:
+            def read(self, area, **kwargs):
+                return "", []
+
+        self.assertEqual(engine._balance_before_bet(Grabber(), Reader()), 12.5)
+        engine._balance = 12.5
+        self.assertEqual(engine._balance_before_bet(Grabber(), Reader()), 12.5)
+        self.assertEqual(len(reads), 1)
 
     def test_failed_forecast_falls_back_to_bang_detection(self):
         engine = Engine(new_store(), "turnbal")

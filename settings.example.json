@@ -104,13 +104,6 @@
         "y": 760,
         "width": 350,
         "height": 24
-      },
-      "bet_stats_region": {
-        "monitor": 1,
-        "x": 900,
-        "y": 860,
-        "width": 330,
-        "height": 24
       }
     },
     "classic": {
@@ -127,13 +120,6 @@
         "y": 877,
         "width": 130,
         "height": 25
-      },
-      "bet_stats_region": {
-        "monitor": 1,
-        "x": 900,
-        "y": 860,
-        "width": 330,
-        "height": 24
       }
     }
   },
@@ -144,5 +130,12 @@
     "url": "http://127.0.0.1:11434/api/generate",
     "horizon": 5,
     "timeout": 20
+  },
+  "wallet_region": {
+    "monitor": 1,
+    "x": 900,
+    "y": 150,
+    "width": 160,
+    "height": 50
   }
 }

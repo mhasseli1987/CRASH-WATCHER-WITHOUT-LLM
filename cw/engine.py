@@ -1,7 +1,6 @@
 """موتور پایش: خواندن ضریب، تشخیص BANG / YOU WON و اجرای قانون‌ها."""
 from __future__ import annotations
 
-import re
 import time
 import json
 from pathlib import Path
@@ -16,7 +15,7 @@ from .charts import sync_history
 from .clicker import click_point, focus_game_window, set_numeric_value
 from .forecast import Forecaster
 
-from .ocr import Reader, parse_result_multiplier, parse_multipliers, text_state, parse_amount, parse_bet_counts
+from .ocr import Reader, parse_result_multiplier, parse_multipliers, text_state, parse_amount, parse_wallet
 from .stakes import StakeProgression
 from .rules import classify, evaluate
 from .settings import ROOT
@@ -93,6 +92,7 @@ class Engine(QThread):
         self._forecast_warned = False
         self._forecast_measured = False  # the click delay was already logged for this prediction
         self._cashout_for = None   # cash-out target already written to the site
+        self._balance = None       # last readable wallet balance
 
     def stop(self) -> None:
         self._stop = True
@@ -275,52 +275,41 @@ class Engine(QThread):
         image = cv2.resize(image, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
         return reader.read(image)[0]
 
-    @staticmethod
-    def _counter_digits(mask, reader):
-        """OCR one colour-isolated counter value (green Win / orange Lose)."""
-        rows, columns = np.nonzero(mask)
-        if not len(columns):
-            return None
-        crop = mask[rows.min():rows.max() + 1, columns.min():columns.max() + 1]
-        enlarged = cv2.resize(crop, None, fx=8, fy=8, interpolation=cv2.INTER_NEAREST)
-        enlarged = cv2.copyMakeBorder(enlarged, 20, 20, 20, 20,
-                                      cv2.BORDER_CONSTANT, value=0)
-        text, _ = reader.read(cv2.cvtColor(enlarged, cv2.COLOR_GRAY2BGR))
-        digits = re.findall(r'\d+', str(text or ''))
-        return int(digits[0]) if len(digits) == 1 else None
-
-    def _read_counts(self, grabber, reader):
-        region = self.store.get(f'mode_regions.{self.mode}.bet_stats_region')
+    def _read_balance(self, grabber, reader):
+        """Wallet balance; the only trustworthy proof that a bet settled."""
+        region = self.store.get('wallet_region')
         if not region:
-            # Counters only confirm an outcome; the caller decides what to do.
-            self._record('live_stats_missing')
+            # The balance only confirms an outcome; the caller decides what to do.
+            self._record('wallet_region_missing')
             return None
-        raw_image = grabber.grab(region)
-        # The values are colour coded and the labels are not: reading the digits
-        # alone keeps two-digit counts (10, 11, ...) from being mangled.
-        channels = raw_image.astype('int16')
-        blue, green, red = channels[:, :, 0], channels[:, :, 1], channels[:, :, 2]
-        win_mask = ((green > 90) & (green - red > 45) & (green - blue > 45))
-        lose_mask = ((red > 130) & (red - blue > 70) & (green > 50) & (green < 190)
-                     & (red - green > 40))
-        win = self._counter_digits(win_mask.astype('uint8') * 255, reader)
-        lose = self._counter_digits(lose_mask.astype('uint8') * 255, reader)
-        if win is not None and lose is not None:
-            return (win, lose)
-        # A dimmed panel can defeat the colour split; fall back to plain text.
-        bright = np.max(raw_image, axis=2).astype('uint8')
-        mask = cv2.threshold(bright, 55, 255, cv2.THRESH_BINARY_INV)[1]
-        image = cv2.cvtColor(cv2.resize(mask, None, fx=4, fy=4), cv2.COLOR_GRAY2BGR)
-        text, _ = reader.read(image)
-        counts = parse_bet_counts(text)
-        if counts is not None:
-            return counts
-        # Thin coloured digits can survive thresholding badly; retry the crop raw.
-        raw = cv2.resize(raw_image, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
-        text, _ = reader.read(raw)
-        counts = parse_bet_counts(text)
-        self._record('live_stats_unreadable', ocr_text=text)
-        return counts
+        image = grabber.grab(region)
+        if image is None or not getattr(image, 'size', 0):
+            return None
+        enlarged = cv2.resize(image, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC)
+        text, _ = reader.read(enlarged)
+        value = parse_wallet(text)
+        if value is None:
+            self._record('wallet_unreadable', ocr_text=text)
+        else:
+            self._balance = value
+        return value
+
+    def _balance_before_bet(self, grabber, reader):
+        """The wallet as it stood before this bet; the site deducts on placement."""
+        return self._balance if self._balance is not None else self._read_balance(grabber, reader)
+
+    @staticmethod
+    def _settled_outcome(before, after, stake, target):
+        """Win/loss from the wallet delta, or None while the bet is not settled."""
+        if before is None or after is None:
+            return None
+        tolerance = stake * .02 + 1e-9
+        delta = after - before
+        if abs(delta - stake * (target - 1)) <= tolerance:
+            return 'win'
+        if abs(delta + stake) <= tolerance:
+            return 'loss'
+        return None
 
     def _read_amount(self, grabber, reader):
         return parse_amount(self._read_region_text('amount_region', grabber, reader))
@@ -395,9 +384,10 @@ class Engine(QThread):
         entry_staged = False
         entry_prepared = False
         baseline = None
-        counter_candidate = None
-        counter_stable = 0
+        settle_candidate = None
+        settle_stable = 0
         confirmed = None
+        active_target = None
         cycle = 1
         self.message.emit(f"چرخه ۱ — جمع‌آوری ۱۰ نتیجه؛ پایه {stakes.base}")
         while not self._stop:
@@ -408,24 +398,26 @@ class Engine(QThread):
                 return
             if active:
                 confirmed = None
-                counts = self._read_counts(grabber, reader)
-                if counts is not None and baseline is None:
-                    # Live Stats was unreadable before the entry; adopt the first
+                balance = self._read_balance(grabber, reader)
+                if balance is not None and baseline is None:
+                    # The header was unreadable before the entry; adopt the first
                     # usable read rather than dropping the placed bet.
-                    baseline = counts
-                    self._record('baseline_late', counts=list(counts))
-                    counts = None
-                if counts is not None:
-                    delta = (counts[0] - baseline[0], counts[1] - baseline[1])
-                    if delta not in ((0, 0), (1, 0), (0, 1)):
-                        raise ValueError('شمارندهٔ برد/باخت تغییر مبهم دارد؛ مبلغ تغییر نکرد')
-                    if counts == counter_candidate:
-                        counter_stable += 1
+                    baseline = balance
+                    self._record('baseline_late', balance=balance)
+                if baseline is not None and balance is not None:
+                    if balance == settle_candidate:
+                        settle_stable += 1
                     else:
-                        counter_candidate, counter_stable = counts, 1
-                    if counter_stable >= 2 and delta != (0, 0):
-                        outcome = 'win' if delta == (1, 0) else 'loss'
-                        confirmed = outcome
+                        settle_candidate, settle_stable = balance, 1
+                    # Wait for the end screen too: an early win must not start the
+                    # next bet in the middle of the running round.
+                    result_img = grabber.grab(self.store.get('result_region'))
+                    if result_img is None or not getattr(result_img, 'size', 0):
+                        result_img = np.zeros((1, 1, 3), 'uint8')
+                    result_text, _ = reader.read(result_img, single_line=True)
+                    if settle_stable >= 2 and text_state(result_text) == 'bang':
+                        confirmed = self._settled_outcome(
+                            baseline, balance, float(stakes.amount), active_target)
 
             if not batch.plan and now - charts_at >= .35:
                 charts_at = now
@@ -514,10 +506,13 @@ class Engine(QThread):
                     ready_at = self.forecaster.ready_at(values)
                     self.message.emit('پیش‌بینی: ' + ' · '.join(f'{value:.2f}×' for value in forecast))
                     self.decision.emit(decision.title, decision.color, decision.target)
+                    # Read before the click: the stake leaves the wallet with the bet.
+                    baseline = self._balance_before_bet(grabber, reader)
                     if not self._click(decision.color, grabber):
                         break
                     active = True
-                    counter_candidate, counter_stable, confirmed = None, 0, None
+                    active_target = decision.target
+                    settle_candidate, settle_stable, confirmed = None, 0, None
                     entered_at = time.monotonic()
                     # A prediction places several bets; only the first click waits
                     # for it, so later rounds leave the delay empty.
@@ -526,16 +521,12 @@ class Engine(QThread):
                     else:
                         waited = None
                     self._forecast_measured = True
-                    # The counters only guard the outcome; reading them after the
-                    # click keeps the click at the moment the answer arrived. A
-                    # bad read is adopted later as the baseline.
-                    baseline = self._read_counts(grabber, reader)
                     self._record('entry_click', cycle=cycle, number=batch.completed + 1,
                                  color=decision.color, target=decision.target,
                                  stake=str(stakes.amount), source='forecast',
                                  predictions=forecast,
                                  click_after_prediction=waited,
-                                 baseline=list(baseline) if baseline is not None else None)
+                                 baseline=baseline)
                     self.message.emit(
                         f'چرخه {cycle} — کلیک پیش‌بینی برای دست {batch.completed + 1} از ۶؛ مبلغ {stakes.amount}')
                     continue
@@ -566,15 +557,12 @@ class Engine(QThread):
                 # cash-out, stake and counter work below runs.
                 self._pending_entry = decision
                 self._stage_entry(decision, stakes.amount, grabber, reader)
-                baseline = self._read_counts(grabber, reader)
-                if baseline is not None and self._read_counts(grabber, reader) != baseline:
-                    self._record('counts_unstable')
-                    baseline = None
+                baseline = self._balance_before_bet(grabber, reader)
                 if baseline is None:
-                    # The counters confirm the outcome only; one bad read must
+                    # The balance confirms the outcome only; one bad read must
                     # not drop an entry that was already decided.
-                    self._record('counts_unavailable')
-                    self.message.emit('شمارندهٔ Live Stats خوانده نشد؛ ورود بدون تأیید نتیجه ادامه می‌یابد')
+                    self._record('balance_unavailable')
+                    self.message.emit('موجودی کیف پول خوانده نشد؛ نتیجه با اولین خواندن معتبر تأیید می‌شود')
                 entry_prepared = True
                 continue  # Recheck the end screen after input/OCR work.
 
@@ -585,11 +573,12 @@ class Engine(QThread):
                     break
                 self._pending_entry = None
                 active = True
-                counter_candidate, counter_stable, confirmed = None, 0, None
+                active_target = decision.target
+                settle_candidate, settle_stable, confirmed = None, 0, None
                 entered_at = time.monotonic()
                 self._record('entry_click', cycle=cycle, number=batch.completed + 1,
                              color=decision.color, target=decision.target, stake=str(stakes.amount),
-                             baseline=list(baseline) if baseline is not None else None)
+                             baseline=baseline)
                 self.message.emit(f'چرخه {cycle} — کلیک دست {batch.completed + 1} از ۶؛ مبلغ {stakes.amount}')
             time.sleep(max(.05, float(self.store.get('interval_ms', 250)) / 1000))
         self.message.emit('اجرا با STOP متوقف شد')

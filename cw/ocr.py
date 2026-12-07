@@ -21,12 +21,17 @@ def parse_amount(text):
     return value if value.is_finite() and value > 0 else None
 
 
-def parse_bet_counts(text):
-    """Personal Live Stats counters; require both labels, including zero."""
-    text = str(text or '').lower()
-    win = re.search(r'\bwin\s*[:：]?\s*(\d+)\b', text)
-    loss = re.search(r'\blose\s*[:：]?\s*(\d+)\b', text)
-    return (int(win[1]), int(loss[1])) if win and loss else None
+def parse_wallet(text):
+    """Wallet balance from the header badge, e.g. '1 DOGE Wallet 9.1542246'."""
+    cleaned = str(text or '').replace(',', '.')
+    match = re.search(r'wallet\s*[:：]?\s*(\d+\.\d+)', cleaned, re.I)
+    if match:
+        return float(match.group(1))
+    decimals = [token for token in NUMBER.findall(cleaned) if '.' in token]
+    if len(decimals) != 1:
+        return None
+    value = float(decimals[0])
+    return value if value > 0 else None
 
 
 def parse_multiplier(text: str):

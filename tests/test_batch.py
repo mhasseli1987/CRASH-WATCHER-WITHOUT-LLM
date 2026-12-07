@@ -2,13 +2,14 @@ import unittest
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
+
 import numpy as np
 
 from cw.batch import Batch
 from cw.engine import Engine
 from cw.settings import Store
 from cw.stakes import StakeProgression
-from cw.ocr import parse_amount, parse_bet_counts
+from cw.ocr import parse_amount, parse_wallet
 
 def new_store():
     return Store(Path(__file__).parent / "unused-test-settings.json")
@@ -98,12 +99,23 @@ class BatchTests(unittest.TestCase):
                 engine._set_cashout = lambda *_: True
                 engine._set_amount = lambda amount, *_: amounts.append(amount) or True
                 outcomes = ['loss', 'loss', 'win', 'loss', 'win', 'win'] * 2
-                def counts(*_):
-                    completed = [i for i, (t, _) in enumerate(clicks)
-                                 if int(clock[0] // 5) > int(t // 5)]
-                    return (sum(outcomes[i] == 'win' for i in completed),
-                            sum(outcomes[i] == 'loss' for i in completed))
-                engine._read_counts = counts
+                targets = []
+                engine.decision.connect(
+                    lambda _title, _color, target: targets.append(target))
+                def balance(*_):
+                    """Wallet that pays exactly like the real one, settled by round."""
+                    total = Decimal('1000')
+                    stake = Decimal('0.00000001')
+                    for i, (t, _color) in enumerate(clicks):
+                        if int(clock[0] // 5) > int(t // 5):
+                            if outcomes[i] == 'win':
+                                total += stake * Decimal(str(targets[i] - 1))
+                                stake = Decimal('0.00000001')
+                            else:
+                                total -= stake
+                                stake *= 2
+                    return float(total)
+                engine._read_balance = balance
                 class FakeGrabber:
                     def grab(self, region): return 'result'
                 class FakeReader:
@@ -131,46 +143,35 @@ class BatchTests(unittest.TestCase):
                 self.assertEqual(int(clicks[6][0]//5) - int(clicks[5][0]//5), 11)
                 self.assertEqual(len(clicks), 12)
 
-    def test_base_amount_precision_and_counter_parser(self):
+    def test_base_amount_and_wallet_parsers(self):
         self.assertEqual(parse_amount('0.00000001'), Decimal('.00000001'))
         self.assertIsNone(parse_amount('0'))
         self.assertIsNone(parse_amount('8 1.00'))
-        self.assertEqual(parse_bet_counts('Win 0 Lose 0'), (0,0))
-        self.assertEqual(parse_bet_counts('Win 10 Lose 12'), (10,12))
-        self.assertIsNone(parse_bet_counts('Win 10'))
+        self.assertEqual(parse_wallet('1 DOGE Wallet 9.1542246'), 9.1542246)
+        self.assertEqual(parse_wallet('Wallet 10.682456'), 10.682456)
+        self.assertIsNone(parse_wallet('1 DOGE Wallet'))
 
-    def test_live_stats_retries_unthresholded_crop(self):
+    def test_balance_delta_is_the_settled_outcome(self):
+        self.assertEqual(Engine._settled_outcome(10.0, 10.096, .2, 1.48), 'win')
+        self.assertEqual(Engine._settled_outcome(10.0, 9.8, .2, 1.48), 'loss')
+        self.assertIsNone(Engine._settled_outcome(10.0, 10.0, .2, 1.48))
+        self.assertIsNone(Engine._settled_outcome(10.0, 10.05, .2, 1.48))
+        self.assertIsNone(Engine._settled_outcome(None, 10.0, .2, 1.48))
+
+    def test_missing_wallet_region_returns_none(self):
         engine = Engine(new_store(), 'classic')
-        engine.store.set('mode_regions.classic.bet_stats_region',
-                         {'monitor': 1, 'x': 906, 'y': 785, 'width': 300, 'height': 55})
+        engine.store.set('wallet_region', None)
         engine._record = lambda *_args, **_kwargs: None
-        class FakeGrabber:
-            def grab(self, region):
-                self.region = region
-                return np.full((55, 300, 3), 80, dtype=np.uint8)
-        class FakeReader:
-            def __init__(self): self.calls = 0
-            def read(self, area):
-                self.calls += 1
-                return ('Win 0' if self.calls == 1 else 'Win 0 Lose 0'), []
-        grabber, reader = FakeGrabber(), FakeReader()
-        self.assertEqual(engine._read_counts(grabber, reader), (0, 0))
-        self.assertEqual(reader.calls, 2)
-        self.assertEqual(grabber.region['y'], 785)
+        self.assertIsNone(engine._read_balance(object(), object()))
 
-    def test_missing_live_stats_region_returns_none(self):
-        engine = Engine(new_store(), 'classic')
-        engine._record = lambda *_args, **_kwargs: None
-        self.assertIsNone(engine._read_counts(object(), object()))
-
-    def test_unreadable_live_stats_does_not_block_the_entry(self):
+    def test_unreadable_wallet_does_not_block_the_entry(self):
         clock, clicks, events = [0.0], [], []
         engine = Engine(new_store(), 'turnbal')
         seq = [pair(1 + i * .13) for i in range(80)]
         engine._start_stakes = lambda *_: StakeProgression('8')
         engine._read_charts = lambda *_: seq[int(clock[0] // 5):int(clock[0] // 5) + 6]
         engine._set_amount = lambda *_: True
-        engine._read_counts = lambda *_: None
+        engine._read_balance = lambda *_: None
         engine._record = lambda event, **data: events.append(event)
         def click(color, _):
             clicks.append(clock[0])
@@ -192,7 +193,7 @@ class BatchTests(unittest.TestCase):
              patch('cw.engine.time.sleep', sleep):
             engine._run_batch()
         self.assertEqual(len(clicks), 1)
-        self.assertIn('counts_unavailable', events)
+        self.assertIn('balance_unavailable', events)
         self.assertIn('entry_click', events)
 
     def test_entry_click_survives_the_bang_screen_disappearing(self):
@@ -202,7 +203,7 @@ class BatchTests(unittest.TestCase):
         engine._start_stakes = lambda *_: StakeProgression('8')
         engine._read_charts = lambda *_: seq[:10]
         engine._set_amount = lambda *_: True
-        engine._read_counts = lambda *_: (0, 0)
+        engine._read_balance = lambda *_: 100.0
         engine._record = lambda event, **data: events.append(event)
         seen = {'bang': False}
         def click(color, _):
@@ -230,6 +231,46 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(len(clicks), 1)
         self.assertIn('entry_click', events)
 
+    def test_real_screen_pixels_drive_the_settled_outcome(self):
+        """A live grab returns an ndarray; no truthiness test may touch it."""
+        clock, clicks, events = [0.0], [], []
+        engine = Engine(new_store(), 'turnbal')
+        seq = [pair(1 + i*.13) for i in range(80)]
+        engine._start_stakes = lambda *_: StakeProgression('8')
+        engine._read_charts = lambda *_: seq[int(clock[0]//5):int(clock[0]//5)+6]
+        engine._set_amount = lambda *_: True
+        engine._read_balance = lambda *_: 107.2 if clicks else 100.0
+        engine._click = lambda *_: clicks.append(clock[0]) or True
+
+        def record(event, **data):
+            events.append((event, data))
+            if event == 'outcome_confirmed':
+                engine.stop()
+
+        engine._record = record
+
+        class Grabber:
+            def grab(self, region):
+                return np.zeros((70, 260, 3), dtype=np.uint8)
+
+        class Reader:
+            def read(self, area, **kwargs):
+                return 'Bang @2.00x', []
+
+        def sleep(seconds):
+            clock[0] += seconds
+            if clock[0] > 120:
+                raise AssertionError('outcome was never confirmed')
+
+        with patch('cw.engine.Grabber', Grabber), patch('cw.engine.Reader', Reader), \
+             patch('cw.engine.focus_game_window', return_value=True), \
+             patch('cw.engine.time.monotonic', lambda: clock[0]), \
+             patch('cw.engine.time.sleep', sleep):
+            engine._run_batch()
+        settled = [data for event, data in events if event == 'outcome_confirmed']
+        self.assertEqual(len(settled), 1)
+        self.assertEqual(settled[0]['outcome'], 'win')
+
     def test_unknown_outcome_does_not_change_stake(self):
         stake = StakeProgression('8')
         stake.settle('loss')
@@ -253,8 +294,8 @@ class BatchTests(unittest.TestCase):
         batch.observe(seq[5:11])
         self.assertEqual(batch.samples, seq[10:11])
 
-    def test_unconfirmed_or_ambiguous_bet_never_doubles_or_reenters(self):
-        for ambiguous in (False, True):
+    def test_unsettled_or_unknown_balance_change_never_doubles_or_reenters(self):
+        for unknown in (False, True):
             clock, clicks, events = [0.0], [], []
             seq = [pair(1 + i*.13) for i in range(100)]
             engine = Engine(new_store(), 'turnbal')
@@ -263,7 +304,9 @@ class BatchTests(unittest.TestCase):
             engine._read_charts = lambda *_: seq[int(clock[0]//5):int(clock[0]//5)+6]
             engine._click = lambda *_: clicks.append(clock[0]) or True
             engine._set_amount = lambda *_: True
-            engine._read_counts = lambda *_: (2,0) if ambiguous and clicks else (0,0)
+            # A delta that is neither the stake nor the payout is a misread: no
+            # outcome may be invented from it.
+            engine._read_balance = lambda *_: 100.07 if unknown and clicks else 100.0
             engine._record = lambda event, **data: events.append(event)
             class Grabber:
                 def grab(self, region): return None
@@ -278,12 +321,8 @@ class BatchTests(unittest.TestCase):
             with patch('cw.engine.Grabber', Grabber), patch('cw.engine.Reader', Reader), \
                  patch('cw.engine.focus_game_window', return_value=True), \
                  patch('cw.engine.time.monotonic', lambda: clock[0]), patch('cw.engine.time.sleep', sleep):
-                if ambiguous:
-                    with self.assertRaises(ValueError):
-                        engine._run_batch()
-                else:
-                    engine._run_batch()
-                    self.assertIn('round_timeout', events)
+                engine._run_batch()
+                self.assertIn('round_timeout', events)
             self.assertEqual(len(clicks), 1)
             self.assertEqual(stakes.amount, Decimal(8))
             self.assertNotIn('outcome_confirmed', events)

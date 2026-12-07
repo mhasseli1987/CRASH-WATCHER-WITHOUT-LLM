@@ -18,6 +18,8 @@ DEFAULTS = {
     "x2_region": None,
     # ناحیهٔ دکمه‌ای که بین Bet (Next round) و Bet تغییر می‌کند.
     "bet_button_region": None,
+    # نشان کیف پول در هدر سایت؛ تغییر موجودی، تأیید قطعی برد/باخت است.
+    "wallet_region": None,
     # ناحیهٔ نمودار ۶ ضریب آخر و نمودار رنگ‌ها (ربات همیشه زنده می‌خواندشان)
     "history_region": None,
     "colors_region": None,
