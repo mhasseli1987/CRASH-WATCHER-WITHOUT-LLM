@@ -16,7 +16,8 @@ from .charts import sync_history
 from .clicker import click_point, focus_game_window, set_numeric_value
 from .forecast import Forecaster
 
-from .ocr import Reader, parse_result_multiplier, parse_multipliers, text_state, parse_amount, parse_wallet
+from .ocr import (Reader, amount_matches, parse_result_multiplier, parse_multipliers,
+                  text_state, parse_amount, parse_wallet)
 from .stakes import StakeProgression
 from .rules import classify, evaluate
 from .settings import ROOT
@@ -29,6 +30,8 @@ THUMB = (64, 32)
 MATCH_MIN = 0.82
 BET_BUTTON_MIN = 0.58
 BET_BUTTON_MARGIN = 0.06
+# How many times one entry may be re-staged before the session gives up on it.
+STAGING_ATTEMPTS = 6
 STATE_OF = {"normal": "run", "bang": "bang", "won": "won"}
 
 
@@ -94,6 +97,7 @@ class Engine(QThread):
         self._forecast_measured = False  # the click delay was already logged for this prediction
         self._cashout_for = None   # cash-out target already written to the site
         self._balance = None       # last readable wallet balance
+        self._exit_reason = None   # why the loop ended; recorded when it does
 
     def stop(self) -> None:
         self._stop = True
@@ -233,6 +237,18 @@ class Engine(QThread):
         with (ROOT / "session-events.jsonl").open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(record, ensure_ascii=False) + "\n")
 
+    def _say(self, text: str) -> None:
+        """Emit a status line and keep it in the event log.
+
+        A run that ends must leave a reason behind: 'no error' is not a state
+        the log can be read in.
+        """
+        self.message.emit(text)
+        try:
+            self._record('message', text=text)
+        except Exception:
+            pass
+
     def _waiting(self, reason, message, **data):
         now = time.monotonic()
         if reason != self._wait_reason or now - self._wait_at >= 5:
@@ -324,8 +340,23 @@ class Engine(QThread):
             return 'loss'
         return None
 
+    def _amount_field_text(self, grabber, reader) -> str:
+        """The stake input as OCR sees it (enlarged like the cash-out field)."""
+        region = self.store.get(f'mode_regions.{self.mode}.amount_region')
+        if not region:
+            return ''
+        image = grabber.grab(region)
+        if image is None or not getattr(image, 'size', 0):
+            return ''
+        enlarged = cv2.resize(image, None, fx=6, fy=6, interpolation=cv2.INTER_CUBIC)
+        return reader.read(enlarged)[0]
+
     def _read_amount(self, grabber, reader):
-        return parse_amount(self._read_region_text('amount_region', grabber, reader))
+        """Strict read of the field: one number only (used for the base stake)."""
+        return parse_amount(self._amount_field_text(grabber, reader))
+
+    def _amount_is_set(self, grabber, reader, amount) -> bool:
+        return amount_matches(self._amount_field_text(grabber, reader), amount)
 
     def _start_stakes(self, grabber, reader):
         base = self.store.get(f'base_stakes.{self.mode}')
@@ -345,27 +376,34 @@ class Engine(QThread):
         region = self.store.get(f'mode_regions.{self.mode}.amount_region')
         if not region:
             return False
-        if self._read_amount(grabber, reader) == amount:
+        if self._amount_is_set(grabber, reader, amount):
             return True
         if self._stop:
             return False
         point = (region['x'] + region['width'] // 3, region['y'] + region['height'] // 2)
         x, y = to_absolute(point, grabber.monitors(), int(region.get('monitor', 1)))
-        # A single unreadable OCR pass must not fail a stake that was typed
-        # correctly, so the read-back is retried before the value is rejected.
+        # The tiny stake field is read back badly now and then; a doubled stake
+        # must not be abandoned (or bet unverified) because of one miss, so the
+        # typing/read-back cycle is repeated before the value is rejected.
         verified = False
-        for _attempt in range(2):
+        readback = ''
+        for attempt in range(3):
             if self._stop:
                 return False
             set_numeric_value(x, y, amount)
-            for _read in range(3):
-                if self._read_amount(grabber, reader) == amount:
+            for _read in range(4):
+                readback = self._amount_field_text(grabber, reader)
+                if amount_matches(readback, amount):
                     verified = True
                     break
                 time.sleep(.15)
             if verified:
                 break
-        self._record('stake_setting', amount=str(amount), verified=verified)
+            # The page may still be committing the previous value: give it a
+            # moment before the field is selected and typed into again.
+            time.sleep(.4)
+        self._record('stake_setting', amount=str(amount), verified=verified,
+                     readback=readback.strip()[:60])
         return verified
 
     def _stage_entry(self, decision, amount, grabber, reader) -> None:
@@ -385,15 +423,22 @@ class Engine(QThread):
 
     # ── حلقهٔ اصلی ────────────────────────────────────────────────────────
     def run(self) -> None:
+        self._exit_reason = 'user_stop'
         try:
             self._run_batch()
         except Exception as exc:
+            self._exit_reason = f'error: {exc}'
             self.message.emit(f"اجرا متوقف شد: {exc}")
             self._record("error", error=str(exc))
+        finally:
+            # Every ending is written down, so a stop never looks like silence.
+            self._exit_reason = self._exit_reason or 'unknown'
+            self._record('engine_exit', reason=self._exit_reason)
 
     def _run_batch(self):
         self.message.emit('آماده‌سازی پنجرهٔ Nanogames در Edge')
         if not focus_game_window():
+            self._exit_reason = 'game_window_not_foreground'
             self.message.emit('پنجرهٔ Nanogames در پیش‌زمینه نیست؛ اجرا متوقف شد')
             self._record('game_window_not_foreground')
             return
@@ -403,7 +448,7 @@ class Engine(QThread):
         stakes = self._start_stakes(grabber, reader)
         cumulative_profit = Decimal('0')
         active = False
-        entered_at = charts_at = 0.0
+        entered_at = charts_at = active_notice_at = 0.0
         candidate = None
         stable = 0
         last_progress = -1
@@ -415,15 +460,24 @@ class Engine(QThread):
         confirmed = None
         active_target = None
         cycle = 1
+        staging_failures = 0
         self.message.emit(f"چرخه ۱ — جمع‌آوری {observe_count} نتیجه؛ پایه {stakes.base}")
         while not self._stop:
             now = time.monotonic()
-            if active and now - entered_at > 180:
+            # A crash round can legitimately run for minutes when the multiplier
+            # flies high; the bot must not give up on its own bet in that time.
+            if active and now - entered_at > 360:
+                self._exit_reason = 'round_timeout'
                 self._record('round_timeout', cycle=cycle)
                 self.message.emit('نتیجهٔ شرط خود ربات تأیید نشد؛ اجرا متوقف شد')
                 return
             if active:
                 confirmed = None
+                if now - active_notice_at >= 10:
+                    # A silent wait looks like a dead bot; say the round is
+                    # still running so the run is not stopped by hand.
+                    active_notice_at = now
+                    self._say(f'در انتظار پایان دور شرط — {int(now - entered_at)} ثانیه')
                 balance = self._read_balance(grabber, reader)
                 if balance is not None and baseline is None:
                     # The header was unreadable before the entry; adopt the first
@@ -484,25 +538,33 @@ class Engine(QThread):
                     cumulative_profit += bet_stake * (Decimal(str(active_target or 0)) - Decimal(1))
                 else:
                     cumulative_profit -= bet_stake
-                # Set/read back the next amount before any further entry.
-                if not self._set_amount(next_amount, grabber, reader):
-                    self.message.emit('ثبت مبلغ بعدی تأیید نشد؛ اجرا متوقف شد')
-                    return
-                self.message.emit(f"{'برد' if confirmed == 'win' else 'باخت'} تأیید شد؛ مبلغ بعدی {next_amount}")
+                # Set/read back the next amount before any further entry. A
+                # stake that could not be read back must not end the session:
+                # the entry stage below retypes it before its click.
+                staged = self._set_amount(next_amount, grabber, reader)
+                if staged:
+                    self.message.emit(
+                        f"{'برد' if confirmed == 'win' else 'باخت'} تأیید شد؛ مبلغ بعدی {next_amount}")
+                else:
+                    self._record('stake_unconfirmed', amount=str(next_amount))
+                    self.message.emit(
+                        f'مبلغ بعدی {next_amount} تأیید نشد؛ قبل از کلیک دوباره ثبت می‌شود')
                 confirmed = None
                 stop_loss = float(self.store.get('stop_loss', 0) or 0)
                 take_profit = float(self.store.get('take_profit', 0) or 0)
                 if stop_loss > 0 and cumulative_profit <= Decimal(str(-stop_loss)):
+                    self._exit_reason = 'stop_loss'
                     self._record('stop_loss', cumulative=str(cumulative_profit))
                     self.message.emit(f'حدضرر رسید (سود/زیان: {cumulative_profit}); اجرا متوقف شد')
                     return
                 if take_profit > 0 and cumulative_profit >= Decimal(str(take_profit)):
+                    self._exit_reason = 'take_profit'
                     self._record('take_profit', cumulative=str(cumulative_profit))
                     self.message.emit(f'حد سود رسید (سود/زیان: {cumulative_profit}); اجرا متوقف شد')
                     return
-                # The stake was just written and read back: the next entry's
-                # inputs are ready, so its click is only a mouse click.
-                entry_staged = True
+                # Only a stake that was written and read back leaves the next
+                # entry's inputs ready; otherwise the stage below rewrites it.
+                entry_staged = staged
                 if batch.done:
                     self._record('batch_finished', cycle=cycle, rounds_observed=play_count)
                     batch.restart()
@@ -523,7 +585,19 @@ class Engine(QThread):
                 if not entry_staged:
                     # Slow input/OCR work happens while the prediction is still
                     # being computed, never between its arrival and the click.
-                    self._stage_entry(batch.next, stakes.amount, grabber, reader)
+                    try:
+                        self._stage_entry(batch.next, stakes.amount, grabber, reader)
+                    except ValueError as exc:
+                        staging_failures += 1
+                        self._record('staging_failed', attempt=staging_failures,
+                                     amount=str(stakes.amount), error=str(exc))
+                        if staging_failures >= STAGING_ATTEMPTS:
+                            self._exit_reason = f'staging_failed: {exc}'
+                            raise
+                        self._say(f'{exc}؛ تلاش دوباره {staging_failures + 1} از {STAGING_ATTEMPTS}')
+                        time.sleep(.6)
+                        continue
+                    staging_failures = 0
                     entry_staged = True
                 values = [value for value, _ in batch.samples]
                 forecast = self.forecaster.result(values)
@@ -551,11 +625,12 @@ class Engine(QThread):
                     # Read before the click: the stake leaves the wallet with the bet.
                     baseline = self._balance_before_bet(grabber, reader)
                     if not self._click(decision.color, grabber):
+                        self._exit_reason = 'click_refused'
                         break
                     active = True
                     active_target = decision.target
                     settle_candidate, settle_stable, confirmed = None, 0, None
-                    entered_at = time.monotonic()
+                    entered_at = active_notice_at = time.monotonic()
                     # A prediction places several bets; only the first click waits
                     # for it, so later rounds leave the delay empty.
                     if not self._forecast_measured and ready_at is not None:
@@ -598,7 +673,20 @@ class Engine(QThread):
                 # Latch the decided entry: the end screen can pass while the
                 # cash-out, stake and counter work below runs.
                 self._pending_entry = decision
-                self._stage_entry(decision, stakes.amount, grabber, reader)
+                try:
+                    self._stage_entry(decision, stakes.amount, grabber, reader)
+                except ValueError as exc:
+                    self._pending_entry = None
+                    staging_failures += 1
+                    self._record('staging_failed', attempt=staging_failures,
+                                 amount=str(stakes.amount), error=str(exc))
+                    if staging_failures >= STAGING_ATTEMPTS:
+                        self._exit_reason = f'staging_failed: {exc}'
+                        raise
+                    self._say(f'{exc}؛ تلاش دوباره {staging_failures + 1} از {STAGING_ATTEMPTS}')
+                    time.sleep(.6)
+                    continue
+                staging_failures = 0
                 baseline = self._balance_before_bet(grabber, reader)
                 if baseline is None:
                     # The balance confirms the outcome only; one bad read must
@@ -612,15 +700,17 @@ class Engine(QThread):
                 decision = self._pending_entry
                 self.decision.emit(decision.title, decision.color, decision.target)
                 if not self._click(decision.color, grabber):
+                    self._exit_reason = 'click_refused'
                     break
                 self._pending_entry = None
                 active = True
                 active_target = decision.target
                 settle_candidate, settle_stable, confirmed = None, 0, None
-                entered_at = time.monotonic()
+                entered_at = active_notice_at = time.monotonic()
                 self._record('entry_click', cycle=cycle, number=batch.completed + 1,
                              color=decision.color, target=decision.target, stake=str(stakes.amount),
                              baseline=baseline)
                 self.message.emit(f'چرخه {cycle} — کلیک دست {batch.completed + 1} از {play_count}؛ مبلغ {stakes.amount}')
             time.sleep(max(.05, float(self.store.get('interval_ms', 250)) / 1000))
-        self.message.emit('اجرا با STOP متوقف شد')
+        self._exit_reason = 'user_stop'
+        self._say('اجرا با STOP متوقف شد')

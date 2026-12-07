@@ -9,7 +9,7 @@ from cw.batch import Batch
 from cw.engine import Engine
 from cw.settings import Store
 from cw.stakes import StakeProgression
-from cw.ocr import parse_amount, parse_wallet
+from cw.ocr import amount_matches, parse_amount, parse_wallet
 
 def new_store():
     return Store(Path(__file__).parent / "unused-test-settings.json")
@@ -67,9 +67,10 @@ class BatchTests(unittest.TestCase):
         engine.store.set('mode_regions.classic.amount_region',
                          {'monitor': 1, 'x': 268, 'y': 877, 'width': 130, 'height': 25})
         typed = []
-        # The field still shows the old stake, then OCR misses once.
-        reads = iter([Decimal('0.2'), None, Decimal('0.4')])
-        engine._read_amount = lambda *_args: next(reads)
+        # The field still shows the old stake, then OCR misses once, then the
+        # doubled value comes back with the junk words the tiny crop produces.
+        reads = iter(['0.2', '', 'E Iivite 0.400000000'])
+        engine._amount_field_text = lambda *_args: next(reads)
 
         class Fake:
             def monitors(self):
@@ -167,6 +168,16 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(parse_amount('0.00000001'), Decimal('.00000001'))
         self.assertIsNone(parse_amount('0'))
         self.assertIsNone(parse_amount('8 1.00'))
+
+    def test_stake_read_back_tolerates_noise_and_trailing_zeros(self):
+        # The tiny stake crop picks up neighbouring words; the number is still
+        # the stake when it appears anywhere in the text.
+        self.assertTrue(amount_matches('E Iivite 0.400000000', Decimal('0.4')))
+        self.assertTrue(amount_matches('128', Decimal('128.000000000')))
+        self.assertFalse(amount_matches('0.2', Decimal('0.4')))
+        self.assertFalse(amount_matches('', Decimal('0.4')))
+        self.assertFalse(amount_matches('0', Decimal('0')))
+
         self.assertEqual(parse_wallet('1 DOGE Wallet 9.1542246'), 9.1542246)
         self.assertEqual(parse_wallet('Wallet 10.682456'), 10.682456)
         self.assertIsNone(parse_wallet('1 DOGE Wallet'))
@@ -336,7 +347,8 @@ class BatchTests(unittest.TestCase):
                     return f'Bang @{seq[i+5][0]:.2f}x', []
             def sleep(seconds):
                 clock[0] += seconds
-                if clock[0] > 220:
+                # The round timeout allows for genuinely long crash rounds.
+                if clock[0] > 420:
                     raise AssertionError('timeout did not stop')
             with patch('cw.engine.Grabber', Grabber), patch('cw.engine.Reader', Reader), \
                  patch('cw.engine.focus_game_window', return_value=True), \

@@ -21,6 +21,30 @@ def parse_amount(text):
     return value if value.is_finite() and value > 0 else None
 
 
+def amount_matches(text, expected) -> bool:
+    """Whether the stake field's text shows exactly this amount.
+
+    OCR of the tiny stake input returns stray words around the number
+    ('E Iivite 0.4') and extra labels, so every number in the crop is
+    compared instead of demanding a single token; trailing zeros do not
+    matter, '0.400000000' still equals 0.4.
+    """
+    try:
+        expected = Decimal(str(expected))
+    except (InvalidOperation, TypeError, ValueError):
+        return False
+    if not expected.is_finite() or expected <= 0:
+        return False
+    for token in NUMBER.findall(str(text or '')):
+        try:
+            value = Decimal(token.replace(',', '.'))
+        except InvalidOperation:
+            continue
+        if value.is_finite() and value == expected:
+            return True
+    return False
+
+
 def parse_wallet(text):
     """Wallet balance from the header badge, e.g. '1 DOGE Wallet 9.1542246'."""
     cleaned = str(text or '').replace(',', '.')
