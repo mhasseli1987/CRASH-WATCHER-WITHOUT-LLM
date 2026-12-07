@@ -13,6 +13,8 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QScrollArea,
+    QSpinBox,
+    QDoubleSpinBox,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
@@ -338,6 +340,7 @@ class MainWindow(QWidget):
 
         outer_layout.addWidget(self._rules_card())
         outer_layout.addWidget(self._calibration_card())
+        outer_layout.addWidget(self._settings_card())
         outer_layout.addWidget(self._start_button())
         outer_layout.addWidget(self._monitor())
         outer_layout.addStretch(1)
@@ -432,6 +435,43 @@ class MainWindow(QWidget):
             points_row.addWidget(button)
             self.point_buttons[color] = button
         layout.addLayout(points_row)
+        return card
+
+    def _settings_card(self) -> QWidget:
+        card = QFrame()
+        card.setObjectName("card")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(8)
+
+        title = QLabel("تنظیمات چرخه و حدود")
+        title.setObjectName("cardTitle")
+        layout.addWidget(title)
+
+        def make_spin_row(label_text, key, minimum, maximum, decimals=0, step=1.0):
+            row = QHBoxLayout()
+            row.setSpacing(8)
+            label = QLabel(label_text)
+            label.setObjectName("cardHint")
+            if decimals:
+                spin = QDoubleSpinBox()
+                spin.setDecimals(decimals)
+            else:
+                spin = QSpinBox()
+            spin.setRange(minimum, maximum)
+            spin.setSingleStep(step)
+            spin.setValue(float(self.store.get(key, 0) or 0))
+            spin.valueChanged.connect(
+                lambda value: (self.store.set(key, value), self.store.save()))
+            row.addWidget(label, 1)
+            row.addWidget(spin)
+            layout.addLayout(row)
+            return spin
+
+        self.observe_spin = make_spin_row("تعداد مشاهده قبل از بازی", "observe_count", 1, 500, 0, 1)
+        self.play_spin = make_spin_row("تعداد دست در هر چرخه", "play_count", 1, 500, 0, 1)
+        self.stop_loss_spin = make_spin_row("حدضرر (۰ = بی‌اثر)", "stop_loss", 0, 1000000, 8, 0.1)
+        self.take_profit_spin = make_spin_row("حد سود (۰ = بی‌اثر)", "take_profit", 0, 1000000, 8, 0.1)
         return card
 
     def _start_button(self) -> QWidget:

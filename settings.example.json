@@ -51,6 +51,10 @@
   },
   "history_count": 6,
   "history_newest_first": false,
+  "observe_count": 10,
+  "play_count": 6,
+  "stop_loss": 0,
+  "take_profit": 0,
   "bot_mode": "turnbal",
   "thresholds": {
     "red": 2.0,

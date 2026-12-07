@@ -5,7 +5,9 @@ from .rules import Decision, evaluate
 
 
 class Batch:
-    def __init__(self):
+    def __init__(self, observe_count: int = 10, play_count: int = 6):
+        self.observe_count = max(1, int(observe_count or 10))
+        self.play_count = max(1, int(play_count or 6))
         self.samples = []
         self.previous = []
         self.plan = ()
@@ -35,11 +37,11 @@ class Batch:
             fresh = pairs[overlap:]
         self.previous = pairs
         if not self.plan:
-            self.samples.extend(fresh[:max(0, 10 - len(self.samples))])
+            self.samples.extend(fresh[:max(0, self.observe_count - len(self.samples))])
         return fresh
 
     def prepare(self, mode, enabled, target):
-        if len(self.samples) < 10 or self.plan:
+        if len(self.samples) < self.observe_count or self.plan:
             return
         # Descriptive heuristic, capped by the configured exit target.
         if mode == 'classic':
@@ -50,7 +52,7 @@ class Batch:
                       for c in ('red', 'green', 'yellow')}
             color = max(counts, key=counts.get)
             decision = Decision('فراوان‌ترین رنگ در ۱۰ نتیجه', color, target)
-        self.plan = (decision,) * 6
+        self.plan = (decision,) * self.play_count
 
     def restart(self):
         """Seed the current window without counting it, then collect ten fresh results."""
@@ -62,7 +64,7 @@ class Batch:
 
     @property
     def done(self):
-        return self.completed >= 6
+        return self.completed >= self.play_count
 
     @property
     def next(self):

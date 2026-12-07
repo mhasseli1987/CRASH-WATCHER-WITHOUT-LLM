@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import time
 import json
+from decimal import Decimal
 from pathlib import Path
 
 import cv2
@@ -396,8 +397,11 @@ class Engine(QThread):
             self.message.emit('پنجرهٔ Nanogames در پیش‌زمینه نیست؛ اجرا متوقف شد')
             self._record('game_window_not_foreground')
             return
-        grabber, reader, batch = Grabber(), Reader(), Batch()
+        observe_count = max(1, int(self.store.get('observe_count', 10) or 10))
+        play_count = max(1, int(self.store.get('play_count', 6) or 6))
+        grabber, reader, batch = Grabber(), Reader(), Batch(observe_count, play_count)
         stakes = self._start_stakes(grabber, reader)
+        cumulative_profit = Decimal('0')
         active = False
         entered_at = charts_at = 0.0
         candidate = None
@@ -411,7 +415,7 @@ class Engine(QThread):
         confirmed = None
         active_target = None
         cycle = 1
-        self.message.emit(f"چرخه ۱ — جمع‌آوری ۱۰ نتیجه؛ پایه {stakes.base}")
+        self.message.emit(f"چرخه ۱ — جمع‌آوری {observe_count} نتیجه؛ پایه {stakes.base}")
         while not self._stop:
             now = time.monotonic()
             if active and now - entered_at > 180:
@@ -463,9 +467,10 @@ class Engine(QThread):
                         self.message.emit('پیش‌بینی ۵ ضریب بعدی با Ollama…')
                     if not batch.plan and len(batch.samples) != last_progress:
                         last_progress = len(batch.samples)
-                        self.message.emit(f'چرخه {cycle} — مشاهده {last_progress} از ۱۰')
+                        self.message.emit(f'چرخه {cycle} — مشاهده {last_progress} از {observe_count}')
 
             if active and confirmed is not None:
+                bet_stake = stakes.amount
                 next_amount = stakes.settle(confirmed)
                 batch.completed += 1
                 active = False
@@ -474,17 +479,32 @@ class Engine(QThread):
                 self._record('outcome_confirmed', cycle=cycle, number=batch.completed,
                              outcome=confirmed,
                              next_stake=str(next_amount), losses=stakes.losses)
+                # پیگیری سود/زیان تجمعی برای حدضرر و حد سود.
+                if confirmed == 'win':
+                    cumulative_profit += bet_stake * (Decimal(str(active_target or 0)) - Decimal(1))
+                else:
+                    cumulative_profit -= bet_stake
                 # Set/read back the next amount before any further entry.
                 if not self._set_amount(next_amount, grabber, reader):
                     self.message.emit('ثبت مبلغ بعدی تأیید نشد؛ اجرا متوقف شد')
                     return
                 self.message.emit(f"{'برد' if confirmed == 'win' else 'باخت'} تأیید شد؛ مبلغ بعدی {next_amount}")
                 confirmed = None
+                stop_loss = float(self.store.get('stop_loss', 0) or 0)
+                take_profit = float(self.store.get('take_profit', 0) or 0)
+                if stop_loss > 0 and cumulative_profit <= Decimal(str(-stop_loss)):
+                    self._record('stop_loss', cumulative=str(cumulative_profit))
+                    self.message.emit(f'حدضرر رسید (سود/زیان: {cumulative_profit}); اجرا متوقف شد')
+                    return
+                if take_profit > 0 and cumulative_profit >= Decimal(str(take_profit)):
+                    self._record('take_profit', cumulative=str(cumulative_profit))
+                    self.message.emit(f'حد سود رسید (سود/زیان: {cumulative_profit}); اجرا متوقف شد')
+                    return
                 # The stake was just written and read back: the next entry's
                 # inputs are ready, so its click is only a mouse click.
                 entry_staged = True
                 if batch.done:
-                    self._record('batch_finished', cycle=cycle, rounds_observed=6)
+                    self._record('batch_finished', cycle=cycle, rounds_observed=play_count)
                     batch.restart()
                     candidate, stable = None, 0
                     self._chart_image = None
@@ -492,7 +512,7 @@ class Engine(QThread):
                     entry_staged = False
                     self._cashout_for = None
                     last_progress = -1
-                    self.message.emit(f'چرخه {cycle} — جمع‌آوری ۱۰ نتیجهٔ تازه')
+                    self.message.emit(f'چرخه {cycle} — جمع‌آوری {observe_count} نتیجهٔ تازه')
                     continue
 
             if active:
@@ -550,7 +570,7 @@ class Engine(QThread):
                                  click_after_prediction=waited,
                                  baseline=baseline)
                     self.message.emit(
-                        f'چرخه {cycle} — کلیک پیش‌بینی برای دست {batch.completed + 1} از ۶؛ مبلغ {stakes.amount}')
+                        f'چرخه {cycle} — کلیک پیش‌بینی برای دست {batch.completed + 1} از {play_count}؛ مبلغ {stakes.amount}')
                     continue
 
             img = grabber.grab(self.store.get('result_region'))
@@ -564,7 +584,7 @@ class Engine(QThread):
             if state:
                 self.reading.emit(float(value or 0), state)
             if not batch.next:
-                self._waiting('collecting_history', f'جمع‌آوری تاریخچه: {len(batch.samples)} از ۱۰',
+                self._waiting('collecting_history', f'جمع‌آوری تاریخچه: {len(batch.samples)} از {observe_count}',
                               samples=len(batch.samples))
             elif state != 'bang':
                 pending = self.forecaster.enabled and not self.forecaster.result(
@@ -601,6 +621,6 @@ class Engine(QThread):
                 self._record('entry_click', cycle=cycle, number=batch.completed + 1,
                              color=decision.color, target=decision.target, stake=str(stakes.amount),
                              baseline=baseline)
-                self.message.emit(f'چرخه {cycle} — کلیک دست {batch.completed + 1} از ۶؛ مبلغ {stakes.amount}')
+                self.message.emit(f'چرخه {cycle} — کلیک دست {batch.completed + 1} از {play_count}؛ مبلغ {stakes.amount}')
             time.sleep(max(.05, float(self.store.get('interval_ms', 250)) / 1000))
         self.message.emit('اجرا با STOP متوقف شد')
