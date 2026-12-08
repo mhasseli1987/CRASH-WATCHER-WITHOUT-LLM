@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 
 import cv2
-from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QByteArray, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -27,6 +27,7 @@ from .ocr import Reader, parse_multiplier
 from .picker import RegionPicker
 from .rules import RULES
 from .settings import ROOT, Store
+from .window import capture_game_window
 
 CAL_DIR = ROOT / "calibration"
 SAMPLES = CAL_DIR / "samples.json"
@@ -310,6 +311,12 @@ class MainWindow(QWidget):
         if avail is not None:
             # Keep the supplied game/Live Stats capture regions uncovered.
             self.move(max(avail.left(), avail.right() - width - 12), avail.top() + 12)
+        saved = self.store.get("window_geometry")
+        if isinstance(saved, str) and saved:
+            try:
+                self.restoreGeometry(QByteArray.fromBase64(saved.encode("ascii")))
+            except Exception:
+                pass
 
     def _build(self) -> None:
         outer = QVBoxLayout(self)
@@ -435,6 +442,24 @@ class MainWindow(QWidget):
             points_row.addWidget(button)
             self.point_buttons[color] = button
         layout.addLayout(points_row)
+
+        edge_row = QHBoxLayout()
+        edge_row.setSpacing(8)
+        edge_title = QLabel("پنجرهٔ Edge")
+        edge_title.setObjectName("calName")
+        self.edge_label = QLabel("—")
+        self.edge_label.setObjectName("calValue")
+        self.edge_button = QPushButton("ذخیرهٔ جای فعلی")
+        self.edge_button.setObjectName("calButton")
+        self.edge_button.setCursor(Qt.PointingHandCursor)
+        self.edge_button.clicked.connect(self.save_edge_window)
+        edge_row.addWidget(edge_title)
+        edge_row.addWidget(self.edge_label, 1)
+        edge_row.addWidget(self.edge_button)
+        layout.addLayout(edge_row)
+        edge_hint = QLabel("ربات در شروع هر اجرا پنجره را همین‌جا برمی‌گرداند")
+        edge_hint.setObjectName("cardHint")
+        layout.addWidget(edge_hint)
         return card
 
     def _settings_card(self) -> QWidget:
@@ -562,6 +587,7 @@ class MainWindow(QWidget):
             point = points.get(color)
             label = COLOR_FA[color]
             button.setText(f"{label}: {point[0]},{point[1]}" if point else f"محل {label}")
+        self.edge_label.setText(self._edge_text(self.store.get("edge_window")))
 
     def _save_samples(self, samples: dict) -> None:
         try:
@@ -672,6 +698,23 @@ class MainWindow(QWidget):
         self.message.setText(f"محل کلیک {COLOR_FA[color]} ذخیره شد: {center.x()}, {center.y()}")
 
 
+    def _edge_text(self, box) -> str:
+        if not isinstance(box, dict) or int(box.get("width") or 0) <= 0:
+            return "ذخیره نشده"
+        return (f"{int(box['width'])}×{int(box['height'])} @ "
+                f"{int(box['x'])},{int(box['y'])}")
+
+    def save_edge_window(self) -> None:
+        """جای فعلی پنجرهٔ Edge را ملاک اجراهای بعدی می‌کند."""
+        box = capture_game_window()
+        if not box:
+            self.message.setText("پنجرهٔ Nanogames در Edge پیدا نشد")
+            return
+        self.store.set("edge_window", box)
+        self.store.save()
+        self.edge_label.setText(self._edge_text(box))
+        self.message.setText("جای پنجرهٔ Edge ذخیره شد")
+
     def _save_calibration_source(self, key: str, region: dict) -> None:
         """Record which result_region a state template was captured with."""
         try:
@@ -758,6 +801,12 @@ class MainWindow(QWidget):
             self.message.setText("در حال توقف؛ منتظر پایان خواندن تصویر")
 
     def closeEvent(self, event):  # noqa: N802
+        try:
+            geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")
+            self.store.set("window_geometry", geometry)
+            self.store.save()
+        except Exception:
+            pass
         if self.engine is not None:
             self.engine.stop()
             self.engine.wait()

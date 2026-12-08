@@ -14,6 +14,7 @@ from .batch import Batch
 from .capture import Grabber, to_absolute
 from .charts import sync_history
 from .clicker import click_point, focus_game_window, set_numeric_value
+from .window import capture_game_window, place_game_window
 from .forecast import Forecaster
 
 from .ocr import (Reader, amount_matches, parse_result_multiplier, parse_multipliers,
@@ -273,6 +274,24 @@ class Engine(QThread):
         with (ROOT / "session-events.jsonl").open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(record, ensure_ascii=False) + "\n")
 
+    def _place_game_window(self) -> None:
+        """پنجرهٔ Edge را به جای کالیبره‌شده برمی‌گرداند."""
+        saved = self.store.get('edge_window')
+        if isinstance(saved, dict) and int(saved.get('width') or 0) > 0:
+            placed = place_game_window(saved)
+            self._record('edge_window_placed', ok=placed,
+                         **{key: int(saved.get(key, 0))
+                            for key in ('x', 'y', 'width', 'height')})
+            if not placed:
+                self._say('جای پنجرهٔ Edge با مقدار ذخیره‌شده هماهنگ نشد')
+            return
+        captured = capture_game_window()
+        if captured:
+            # اولین اجرا: وضعیت فعلی ملاک می‌شود و از این به بعد همان.
+            self.store.set('edge_window', captured)
+            self.store.save()
+            self._record('edge_window_saved', **captured)
+
     def _say(self, text: str) -> None:
         """Emit a status line and keep it in the event log.
 
@@ -472,6 +491,7 @@ class Engine(QThread):
             self._record('engine_exit', reason=self._exit_reason)
 
     def _run_batch(self):
+        self._place_game_window()
         self.message.emit('آماده‌سازی پنجرهٔ Nanogames در Edge')
         if not focus_game_window():
             self._exit_reason = 'game_window_not_foreground'

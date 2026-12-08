@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 from mss.exception import ScreenShotError
 
-from cw import clicker
+from cw import clicker, window
 from cw.capture import Grabber
 from cw.engine import Engine
 from cw.ocr import Reader
@@ -171,6 +171,13 @@ class RuntimeTests(unittest.TestCase):
         reader.read.return_value = ('2.30x 4.50x', [])
         self.assertEqual(engine._read_charts(grabber, reader)[-1][0], 4.5)
         self.assertEqual(reader.read.call_count, 2)
+
+    def test_saved_edge_window_is_reused_only_when_already_in_place(self):
+        saved = {'x': 33, 'y': 67, 'width': 1377, 'height': 905}
+        self.assertTrue(window._matches(dict(saved, x=34), saved))
+        self.assertFalse(window._matches(dict(saved, x=60), saved))
+        self.assertFalse(window.place_game_window(None))
+        self.assertFalse(window.place_game_window({'width': 0}))
 
 
 if __name__ == '__main__':

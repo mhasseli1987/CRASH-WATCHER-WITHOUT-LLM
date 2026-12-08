@@ -1,4 +1,11 @@
 {
+  "edge_window": {
+    "x": 33,
+    "y": 67,
+    "width": 1377,
+    "height": 905,
+    "maximized": false
+  },
   "result_region": {
     "monitor": 1,
     "x": 400,

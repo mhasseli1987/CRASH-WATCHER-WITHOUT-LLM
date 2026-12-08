@@ -9,6 +9,10 @@ ROOT = Path(__file__).resolve().parent.parent
 PATH = ROOT / "settings.json"
 
 DEFAULTS = {
+    # جای پنجرهٔ Edge که کالیبراسیون با آن گرفته شده؛ هر اجرا همان‌جا برمی‌گردد.
+    "edge_window": None,
+    # اندازه و جای پنجرهٔ خود ربات.
+    "window_geometry": None,
     # ناحیهٔ ضریب جاری (مختصات همان مونیتور شمارهٔ monitor)
     "result_region": {"monitor": 1, "x": 274, "y": 363, "width": 403, "height": 220},
     # نقطهٔ کلیک سه رنگ
