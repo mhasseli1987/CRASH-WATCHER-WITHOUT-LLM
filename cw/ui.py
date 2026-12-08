@@ -11,7 +11,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QPushButton,
     QScrollArea,
     QSpinBox,
     QDoubleSpinBox,
@@ -23,6 +22,7 @@ from PySide6.QtWidgets import (
 from . import theme
 from .capture import Grabber, monitor_local
 from .engine import Engine
+from .glass import GlassButton
 from .ocr import Reader, parse_multiplier
 from .picker import RegionPicker
 from .rules import RULES
@@ -213,7 +213,7 @@ class CalSlot(QFrame):
         self.value.setObjectName("calValue")
         self.value.setWordWrap(True)
 
-        self.button = QPushButton("کالیبره")
+        self.button = GlassButton("کالیبره")
         self.button.setObjectName("calButton")
         self.button.setCursor(Qt.PointingHandCursor)
         self.button.clicked.connect(lambda: self.requested.emit(self.key))
@@ -253,7 +253,7 @@ class RegionSlot(QFrame):
         self.value = QLabel("انتخاب نشده")
         self.value.setObjectName("calValue")
 
-        self.button = QPushButton("انتخاب جا")
+        self.button = GlassButton("انتخاب جا")
         self.button.setObjectName("calButton")
         self.button.setCursor(Qt.PointingHandCursor)
         self.button.clicked.connect(self.requested.emit)
@@ -436,7 +436,7 @@ class MainWindow(QWidget):
         points_row.setSpacing(8)
         self.point_buttons = {}
         for color in ("red", "green", "yellow"):
-            button = QPushButton(f"محل {COLOR_FA[color]}")
+            button = GlassButton(f"محل {COLOR_FA[color]}")
             button.setObjectName("calButton")
             button.clicked.connect(lambda _checked=False, c=color: self.pick_bet_point(c))
             points_row.addWidget(button)
@@ -449,7 +449,7 @@ class MainWindow(QWidget):
         edge_title.setObjectName("calName")
         self.edge_label = QLabel("—")
         self.edge_label.setObjectName("calValue")
-        self.edge_button = QPushButton("ذخیرهٔ جای فعلی")
+        self.edge_button = GlassButton("ذخیرهٔ جای فعلی")
         self.edge_button.setObjectName("calButton")
         self.edge_button.setCursor(Qt.PointingHandCursor)
         self.edge_button.clicked.connect(self.save_edge_window)
@@ -500,10 +500,11 @@ class MainWindow(QWidget):
         return card
 
     def _start_button(self) -> QWidget:
-        self.start = QPushButton("START")
+        self.start = GlassButton("START", role="primary")
         self.start.setObjectName("startButton")
         self.start.setCursor(Qt.PointingHandCursor)
         self.start.setMinimumHeight(58)
+        self.start.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.start.clicked.connect(self.toggle_run)
         return self.start
 
@@ -776,9 +777,7 @@ class MainWindow(QWidget):
         self.engine.finished.connect(self._engine_finished)
         self.engine.start()
         self.start.setText("STOP")
-        self.start.setProperty("running", "true")
-        self.start.style().unpolish(self.start)
-        self.start.style().polish(self.start)
+        self.start.set_running(True)
         self.state.setText("در حال پایش")
         self.message.setText("پایش شروع شد")
 
@@ -789,9 +788,7 @@ class MainWindow(QWidget):
         self.engine = None
         self.start.setText("START")
         self.start.setEnabled(True)
-        self.start.setProperty("running", "false")
-        self.start.style().unpolish(self.start)
-        self.start.style().polish(self.start)
+        self.start.set_running(False)
         self.state.setText("پایان اجرا")
 
     def _stop_run(self) -> None:
