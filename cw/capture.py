@@ -19,7 +19,8 @@ def to_box(region: dict, monitors=None) -> dict:
     }
     monitor = int(region.get("monitor") or 0)
     if monitor > 0 and monitors:
-        info = monitors[monitor] if monitor < len(monitors) else monitors[1]
+        # A single-monitor desktop has no monitors[1]; use what it has.
+        info = monitors[monitor] if monitor < len(monitors) else monitors[min(1, len(monitors) - 1)]
         box["left"] += int(info["left"])
         box["top"] += int(info["top"])
     elif monitors:
@@ -33,7 +34,8 @@ def monitor_local(region: dict, monitors=None) -> dict:
     local = dict(region)
     monitor = int(region.get("monitor") or 0)
     if monitor > 0 and monitors:
-        info = monitors[monitor] if monitor < len(monitors) else monitors[1]
+        # A single-monitor desktop has no monitors[1]; use what it has.
+        info = monitors[monitor] if monitor < len(monitors) else monitors[min(1, len(monitors) - 1)]
         local["x"] = int(region.get("x", 0)) - int(info["left"])
         local["y"] = int(region.get("y", 0)) - int(info["top"])
         local["monitor"] = monitor
@@ -46,7 +48,8 @@ def to_absolute(point, monitors=None, monitor: int = 0):
     """Convert stored monitor-relative points to absolute Windows coordinates."""
     x, y = int(point[0]), int(point[1])
     if monitor > 0 and monitors:
-        info = monitors[monitor] if monitor < len(monitors) else monitors[1]
+        # A single-monitor desktop has no monitors[1]; use what it has.
+        info = monitors[monitor] if monitor < len(monitors) else monitors[min(1, len(monitors) - 1)]
         return x + int(info["left"]), y + int(info["top"])
     if monitors:
         return x + int(monitors[0].get("left", 0)), y + int(monitors[0].get("top", 0))

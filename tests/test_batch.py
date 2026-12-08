@@ -35,6 +35,17 @@ class BatchTests(unittest.TestCase):
         batch.prepare('classic', lambda _: False, 1.9)
         self.assertAlmostEqual(batch.next.target, 1.5)
 
+    def test_short_observation_window_does_not_stop_the_run(self):
+        # observe_count below four has no fourth smallest sample to cap with.
+        batch = Batch(1, 3)
+        batch.observe([pair(2.4)])
+        batch.prepare('classic', lambda _: False, 1.9)
+        self.assertAlmostEqual(batch.next.target, 1.9)
+        short = Batch(4, 3)
+        short.observe([pair(1.2), pair(1.3), pair(1.4), pair(1.5)])
+        short.prepare('classic', lambda _: False, 1.9)
+        self.assertAlmostEqual(short.next.target, 1.5)
+
     def test_stop_prevents_click(self):
         engine = Engine(new_store(), 'turnbal')
         engine.stop()

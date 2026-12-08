@@ -45,7 +45,11 @@ class Batch:
             return
         # Descriptive heuristic, capped by the configured exit target.
         # Both modes cap the same way, so the plan is comparable.
-        target = round(max(1.10, min(float(target), sorted(v for v, _ in self.samples)[3])), 2)
+        ordered = sorted(v for v, _ in self.samples)
+        # A short observation window (observe_count below four) has no fourth
+        # smallest value; it caps at its newest result instead of stopping the run.
+        floor = ordered[min(3, len(ordered) - 1)]
+        target = round(max(1.10, min(float(target), floor)), 2)
         decision = evaluate(mode, self.samples, enabled, target)
         if decision is None:
             counts = {c: sum(color == c for _, color in self.samples)

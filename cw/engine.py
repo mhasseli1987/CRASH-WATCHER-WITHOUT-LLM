@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import time
 import json
+import traceback
 from decimal import Decimal
 from pathlib import Path
 
@@ -218,6 +219,11 @@ class Engine(QThread):
         red = float(self.store.get("thresholds.red", 2.0))
         yellow = float(self.store.get("thresholds.yellow", 10.0))
         return red, yellow
+
+    def _result_image(self, grabber):
+        """End-of-round crop; a missing region must not stop a live run."""
+        region = self.store.get('result_region')
+        return grabber.grab(region) if region else None
 
     def _button_region(self):
         return self.store.get(f"mode_regions.{self.mode}.bet_button_region") or self.store.get("bet_button_region")
@@ -509,7 +515,9 @@ class Engine(QThread):
         except Exception as exc:
             self._exit_reason = f'error: {exc}'
             self.message.emit(f"اجرا متوقف شد: {exc}")
-            self._record("error", error=str(exc))
+            # The message alone cannot say where a bare error came from.
+            self._record("error", error=str(exc),
+                         trace=traceback.format_exc()[-700:])
         finally:
             # Every ending is written down, so a stop never looks like silence.
             self._exit_reason = self._exit_reason or 'unknown'
@@ -569,7 +577,7 @@ class Engine(QThread):
                     # wallet at the start of the round); a cash-out credit, on the
                     # other hand, is final the moment the wallet shows it, so a
                     # round that flies for minutes does not park the session.
-                    result_img = grabber.grab(self.store.get('result_region'))
+                    result_img = self._result_image(grabber)
                     if result_img is None or not getattr(result_img, 'size', 0):
                         result_img = np.zeros((1, 1, 3), 'uint8')
                     result_text, _ = reader.read(result_img, single_line=True)
@@ -769,7 +777,7 @@ class Engine(QThread):
                         f'چرخه {cycle} — کلیک پیش‌بینی برای دست {batch.completed + 1} از {play_count}؛ مبلغ {stakes.amount}')
                     continue
 
-            img = grabber.grab(self.store.get('result_region'))
+            img = self._result_image(grabber)
             text, _ = reader.read(img, single_line=True)
             value = parse_result_multiplier(text)
             state = text_state(text)
