@@ -205,7 +205,7 @@ class RuntimeTests(unittest.TestCase):
              patch.object(Engine, '_set_amount', return_value=True):
             engine._stage_entry(Decision('x', 'green', 1.6), Decimal('2'), Mock(), Mock())
         cashout.assert_not_called()
-        engine._record.assert_called_once_with('cashout_region_missing', mode='turnbal')
+        engine._record.assert_called_once_with('cashout_region_missing')
 
     def test_cashout_field_follows_the_mode_region(self):
         store = Store(Path(__file__).parent / 'unused-test-settings.json')

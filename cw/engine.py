@@ -270,7 +270,8 @@ class Engine(QThread):
             return False
 
     def _record(self, event, **data):
-        record = dict(time=time.time(), mode=self.mode, event=event, **data)
+        record = dict(time=time.time(), mode=self.mode, event=event)
+        record.update(data)
         with (ROOT / "session-events.jsonl").open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(record, ensure_ascii=False) + "\n")
 
@@ -491,7 +492,7 @@ class Engine(QThread):
             if region is None:
                 # Typing a target into an uncalibrated rectangle is how a stake
                 # would land in the wrong field; skip the step and say so.
-                self._record('cashout_region_missing', mode=self.mode)
+                self._record('cashout_region_missing')
                 self.message.emit('ناحیهٔ Auto cash out برای این حالت تنظیم نشده؛ بدون کش‌اوت ادامه می‌دهم')
             elif not self._set_cashout(decision.target, grabber, reader):
                 raise ValueError('ثبت ضریب Auto cash out تأیید نشد')
