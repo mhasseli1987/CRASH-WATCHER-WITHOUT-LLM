@@ -312,7 +312,9 @@ class Engine(QThread):
             self.message.emit(message)
 
     def _set_cashout(self, target, grabber, reader):
-        region = self.store.get("classic_auto_cashout_region")
+        """Auto cash out for this mode; the field moves between game tabs."""
+        region = (self.store.get(f"mode_regions.{self.mode}.auto_cashout_region")
+                  or self.store.get("classic_auto_cashout_region"))
         if not region or self._stop or not self.store.get('live_bets', True):
             return False
         point = (region['x'] + region['width'] // 3, region['y'] + region['height'] // 2)
@@ -467,12 +469,20 @@ class Engine(QThread):
         It runs while the prediction is still being computed (or right after
         the previous outcome), so the click itself is only a mouse click.
         """
-        if self.mode == 'classic' and self._cashout_for != decision.target:
-            if not self._enabled('cashout'):
-                raise ValueError('کش‌اوت کلاسیک خاموش است')
-            if not self._set_cashout(decision.target, grabber, reader):
+        # Both modes set the site's auto cash out the same way before betting.
+        if self._cashout_for != decision.target and self._enabled('cashout'):
+            region = (self.store.get(f'mode_regions.{self.mode}.auto_cashout_region')
+                      or (self.store.get('classic_auto_cashout_region')
+                          if self.mode == 'classic' else None))
+            if region is None:
+                # Typing a target into an uncalibrated rectangle is how a stake
+                # would land in the wrong field; skip the step and say so.
+                self._record('cashout_region_missing', mode=self.mode)
+                self.message.emit('ناحیهٔ Auto cash out برای این حالت تنظیم نشده؛ بدون کش‌اوت ادامه می‌دهم')
+            elif not self._set_cashout(decision.target, grabber, reader):
                 raise ValueError('ثبت ضریب Auto cash out تأیید نشد')
-            self._cashout_for = decision.target
+            else:
+                self._cashout_for = decision.target
         if not self._set_amount(amount, grabber, reader):
             raise ValueError('ثبت مبلغ شرط تأیید نشد')
 

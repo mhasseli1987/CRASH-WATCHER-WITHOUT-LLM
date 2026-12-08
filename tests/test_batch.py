@@ -20,6 +20,12 @@ def pair(v):
 
 
 class BatchTests(unittest.TestCase):
+    def test_turnbal_caps_the_target_like_classic(self):
+        batch = Batch(6, 6)
+        batch.observe([pair(1.2 + i * .1) for i in range(6)])
+        batch.prepare('turnbal', lambda _: False, 1.9)
+        self.assertAlmostEqual(batch.next.target, 1.5)
+
     def test_requires_ten_and_target_uses_baseline(self):
         batch = Batch()
         batch.observe([pair(1.2 + i * .1) for i in range(6)])
@@ -270,7 +276,8 @@ class BatchTests(unittest.TestCase):
         """A live grab returns an ndarray; no truthiness test may touch it."""
         clock, clicks, events = [0.0], [], []
         engine = Engine(new_store(), 'turnbal')
-        seq = [pair(1 + i*.13) for i in range(80)]
+        # سقف هدف (کوچک‌ترین چهارم) نباید این تست را به هدف دیگری ببرد.
+        seq = [pair(2.4 + i*.13) for i in range(80)]
         engine._start_stakes = lambda *_: StakeProgression('8')
         engine._read_charts = lambda *_: seq[int(clock[0]//5):int(clock[0]//5)+6]
         engine._set_amount = lambda *_: True

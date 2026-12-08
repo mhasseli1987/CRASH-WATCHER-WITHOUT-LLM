@@ -11,9 +11,11 @@ import numpy as np
 from mss.exception import ScreenShotError
 
 from cw import clicker, window
+from cw import engine as engine_mod
 from cw.capture import Grabber
 from cw.engine import Engine
 from cw.ocr import Reader
+from cw.rules import Decision
 from cw.settings import Store
 
 
@@ -179,6 +181,48 @@ class RuntimeTests(unittest.TestCase):
         self.assertFalse(window.place_game_window(None))
         self.assertFalse(window.place_game_window({'width': 0}))
 
+
+    def test_turnbal_stages_the_cashout_like_classic(self):
+        store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        store.set('mode_regions.turnbal.auto_cashout_region',
+                  {'monitor': 1, 'x': 10, 'y': 20, 'width': 120, 'height': 30})
+        store.set('mode_regions.turnbal.amount_region',
+                  {'monitor': 1, 'x': 10, 'y': 60, 'width': 120, 'height': 30})
+        engine = Engine(store, 'turnbal')
+        engine._record = Mock()
+        with patch.object(Engine, '_set_cashout', return_value=True) as cashout, \
+             patch.object(Engine, '_set_amount', return_value=True):
+            engine._stage_entry(Decision('x', 'green', 1.6), Decimal('2'), Mock(), Mock())
+        cashout.assert_called_once()
+        self.assertEqual(cashout.call_args[0][0], 1.6)
+
+    def test_turnbal_without_a_cashout_region_still_bets(self):
+        store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        engine = Engine(store, 'turnbal')
+        engine._record = Mock()
+        engine.message = Mock()
+        with patch.object(Engine, '_set_cashout') as cashout, \
+             patch.object(Engine, '_set_amount', return_value=True):
+            engine._stage_entry(Decision('x', 'green', 1.6), Decimal('2'), Mock(), Mock())
+        cashout.assert_not_called()
+        engine._record.assert_called_once_with('cashout_region_missing', mode='turnbal')
+
+    def test_cashout_field_follows_the_mode_region(self):
+        store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        classic = {'monitor': 1, 'x': 100, 'y': 200, 'width': 300, 'height': 40}
+        turnbal = {'monitor': 1, 'x': 10, 'y': 20, 'width': 120, 'height': 30}
+        store.set('classic_auto_cashout_region', classic)
+        store.set('mode_regions.turnbal.auto_cashout_region', turnbal)
+        grabber = SimpleNamespace(monitors=lambda: [{}, {'left': 0, 'top': 0}])
+        engine = Engine(store, 'turnbal')
+        engine._record = Mock()
+        with patch.object(engine_mod, 'set_numeric_value') as typed, \
+             patch.object(Engine, '_read_cashout', return_value=1.6), \
+             patch.object(engine_mod.time, 'sleep'):
+            self.assertTrue(engine._set_cashout(1.6, grabber, Mock()))
+        x, y = typed.call_args[0][:2]
+        self.assertGreaterEqual(x, turnbal['x'])
+        self.assertLess(x, turnbal['x'] + turnbal['width'])
 
 if __name__ == '__main__':
     unittest.main()

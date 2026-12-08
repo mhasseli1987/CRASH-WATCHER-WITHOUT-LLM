@@ -44,8 +44,8 @@ class Batch:
         if len(self.samples) < self.observe_count or self.plan:
             return
         # Descriptive heuristic, capped by the configured exit target.
-        if mode == 'classic':
-            target = round(max(1.10, min(float(target), sorted(v for v, _ in self.samples)[3])), 2)
+        # Both modes cap the same way, so the plan is comparable.
+        target = round(max(1.10, min(float(target), sorted(v for v, _ in self.samples)[3])), 2)
         decision = evaluate(mode, self.samples, enabled, target)
         if decision is None:
             counts = {c: sum(color == c for _, color in self.samples)
