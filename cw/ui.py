@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 from . import theme
 from .capture import Grabber, monitor_local
 from .engine import Engine
-from .glass import GlassButton
+from .glass import GlassBell, GlassButton, GlassSwitch
 from .ocr import Reader, parse_multiplier
 from .picker import RegionPicker
 from .rules import RULES
@@ -41,84 +41,6 @@ COLORS_NAME = "نمودار رنگ‌ها"
 STATE_TEXT = {"run": "در حال اجرا", "bang": "BANG", "won": "YOU WON"}
 COLOR_DOT = {"red": theme.RED, "green": theme.GREEN, "yellow": theme.YELLOW}
 COLOR_FA = {"red": "قرمز", "green": "سبز", "yellow": "زرد"}
-
-
-class BellButton(QAbstractButton):
-    """زنگولهٔ زرشکی؛ کلیک روی آن حالت را عوض می‌کند."""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setFixedSize(56, 56)
-        self.setCursor(Qt.PointingHandCursor)
-        self.setToolTip("تغییر حالت: ترن‌بال / کلاسیک")
-        self._hover = False
-
-    def enterEvent(self, event):  # noqa: N802
-        self._hover = True
-        self.update()
-        super().enterEvent(event)
-
-    def leaveEvent(self, event):  # noqa: N802
-        self._hover = False
-        self.update()
-        super().leaveEvent(event)
-
-    def paintEvent(self, event):  # noqa: N802
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
-        cx = self.width() / 2.0
-        cy = self.height() / 2.0
-        fill = QColor(theme.MAROON_SOFT if self._hover else theme.MAROON)
-        edge = QColor(theme.WHITE)
-
-        body = QPainterPath()
-        body.moveTo(cx - 9.0, cy - 7.0)
-        body.arcTo(QRectF(cx - 9.0, cy - 16.0, 18.0, 18.0), 180.0, -180.0)
-        body.lineTo(cx + 13.0, cy + 8.0)
-        body.lineTo(cx - 13.0, cy + 8.0)
-        body.closeSubpath()
-
-        painter.setPen(QPen(edge, 1.5))
-        painter.setBrush(fill)
-        painter.drawPath(body)
-
-        painter.setBrush(fill)
-        painter.drawEllipse(QRectF(cx - 2.4, cy - 22.5, 4.8, 5.0))
-
-        painter.setPen(Qt.NoPen)
-        painter.setBrush(fill)
-        painter.drawEllipse(QRectF(cx - 2.6, cy + 9.0, 5.2, 5.2))
-        painter.end()
-
-
-class Switch(QAbstractButton):
-    """کلید روشن/خاموش هر قانون."""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setCheckable(True)
-        self.setCursor(Qt.PointingHandCursor)
-        self.setFixedSize(52, 28)
-
-    def sizeHint(self) -> QSize:  # noqa: N802
-        return QSize(52, 28)
-
-    def paintEvent(self, event):  # noqa: N802
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
-        rect = QRectF(self.rect()).adjusted(1.0, 3.0, -1.0, -3.0)
-        radius = rect.height() / 2.0
-        track = QColor(theme.MAROON) if self.isChecked() else QColor("#2B171C")
-        painter.setPen(QPen(QColor(theme.MAROON_LINE), 1.0))
-        painter.setBrush(track)
-        painter.drawRoundedRect(rect, radius, radius)
-
-        knob = rect.height() - 6.0
-        x = rect.right() - knob - 3.0 if self.isChecked() else rect.left() + 3.0
-        painter.setPen(Qt.NoPen)
-        painter.setBrush(QColor(theme.WHITE))
-        painter.drawEllipse(QRectF(x, rect.top() + 3.0, knob, knob))
-        painter.end()
 
 
 class Dots(QWidget):
@@ -180,7 +102,7 @@ class RuleRow(QWidget):
         text.addWidget(title)
         text.addWidget(hint)
 
-        self.switch = Switch()
+        self.switch = GlassSwitch()
         self.switch.setChecked(checked)
         self.switch.toggled.connect(lambda on: self.toggled.emit(self.rule.key, on))
 
@@ -331,7 +253,7 @@ class MainWindow(QWidget):
 
         head = QHBoxLayout()
         head.setSpacing(12)
-        self.bell = BellButton()
+        self.bell = GlassBell()
         self.bell.clicked.connect(self.toggle_mode)
         self.mode_title = QLabel("TURNBAL")
         self.mode_title.setObjectName("modeTitle")

@@ -1,9 +1,9 @@
-"""دکمهٔ «شیشهٔ مایع»: سطح شیشه‌ای با شکست نور، رینگ سفید و فنر نرم.
+"""سطوح «شیشهٔ مایع» ربات: دکمه، سوییچ و زنگولهٔ حالت با یک ظاهر یک‌دست.
 
-طرح از یک کامپوننت Liquid Glass گرفته شده و به Qt ترجمه شده است: پس‌زمینهٔ
-محیط (واش + خطوط ظریف) داخل شیشه با آفست همان دکمه تکرار می‌شود، باندهای
-تیره/روشن بالا و پایین مثل شیشهٔ واقعی روی آن می‌آید و رینگ سفید لبه‌ها را
-می‌بندد. حرکت‌ها با همان فنر میرا (~۱۴٪ سرریز، اوج ۰٫۳۳ ثانیه) اجرا می‌شوند.
+طرح از یک کامپوننت Liquid Glass گرفته و به Qt ترجمه شده است: پس‌زمینهٔ محیط
+(واش + خطوط ظریف) داخل شیشه با آفست همان ویجت تکرار می‌شود، باند تیره/روشن
+بالا و پایین مثل شیشهٔ واقعی روی آن می‌آید و رینگ سفید لبه‌ها را می‌بندد.
+حرکت‌ها با همان فنر میرا (~۱۴٪ سرریز، اوج ۰٫۳۳ ثانیه) اجرا می‌شوند.
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import math
 
 from PySide6.QtCore import QEasingCurve, QPoint, QPointF, QRectF, QSize, Qt, QVariantAnimation
 from PySide6.QtGui import (QColor, QFont, QImage, QLinearGradient, QPainter,
-                           QPainterPath, QPen)
+                           QPainterPath, QPen, QRadialGradient)
 from PySide6.QtWidgets import QAbstractButton, QSizePolicy
 
 from . import theme as T
@@ -79,7 +79,22 @@ def _glass_image(size: QSize, offset: QPointF) -> QImage:
     return small.scaled(width, height, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
 
 
-class _Spring:
+class GlassCache:
+    """تصویر شیشه را تا وقتی اندازه/آفست عوض نشده نگه می‌دارد."""
+
+    def __init__(self):
+        self._key = None
+        self._image = None
+
+    def image_for(self, size: QSize, offset: QPointF) -> QImage:
+        key = (int(size.width()), int(size.height()), int(offset.x()), int(offset.y()))
+        if self._image is None or self._key != key:
+            self._image = _glass_image(size, offset)
+            self._key = key
+        return self._image
+
+
+class Spring:
     """یک مقدار ۰..۱ را با فنر از مقدار فعلی به هدف می‌برد."""
 
     def __init__(self, owner, duration: int = 330):
@@ -102,9 +117,97 @@ class _Spring:
         self._anim.stop()
         self._anim.start()
 
+    def snap(self, value: float) -> None:
+        """بدون انیمیشن؛ برای همگام‌کردن حالت اولیه."""
+        self._anim.stop()
+        self.value = self._from = self._to = float(value)
+        self.owner.update()
+
     def _step(self, t) -> None:
         self.value = self._from + (self._to - self._from) * spring(float(t))
         self.owner.update()
+
+
+def glass_offset(widget) -> QPointF:
+    """آفست شیشه نسبت به پنجره؛ منبع همان جابه‌جایی خطوط پس‌زمینه است."""
+    try:
+        origin = widget.mapTo(widget.window(), QPoint(0, 0))
+    except Exception:
+        origin = widget.pos()
+    return QPointF(origin.x() * .45, origin.y() * .45)
+
+
+def paint_glass(painter: QPainter, body: QRectF, radius: float, offset: QPointF,
+                cache: GlassCache, *, tint: QColor | None = None,
+                lift: float = 0.0, inset: float = 3.0,
+                highlights: bool = True) -> None:
+    """سطح شیشه‌ای: سایه، بدنهٔ تیره، شکست نور، رینگ سفید."""
+    path = QPainterPath()
+    path.addRoundedRect(body, radius, radius)
+
+    # سایهٔ بیرونی
+    for step in range(5, 0, -1):
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 10))
+        painter.drawRoundedRect(body.adjusted(-step * .7, -step * .4,
+                                              step * .7, step * .7 + 2.5),
+                                radius + step * .7, radius + step * .7)
+
+    # بدنهٔ تیرهٔ پشت شیشه
+    base = QLinearGradient(body.left(), body.top(), body.left(), body.bottom())
+    base.setColorAt(0.0, QColor(16, 11, 13))
+    base.setColorAt(1.0, QColor(4, 2, 3))
+    painter.setPen(Qt.NoPen)
+    painter.setBrush(base)
+    painter.drawPath(path)
+
+    painter.save()
+    painter.setClipPath(path)
+    inner = body.adjusted(inset, inset, -inset, -inset)
+    if inner.width() > 2 and inner.height() > 2:
+        image = cache.image_for(QSize(int(inner.width()), int(inner.height())), offset)
+        painter.drawImage(inner.topLeft(), image)
+
+        shade = QLinearGradient(inner.left(), inner.top(), inner.left(), inner.bottom())
+        shade.setColorAt(0.00, QColor(0, 0, 0, 150))
+        shade.setColorAt(0.30, QColor(0, 0, 0, 60))
+        shade.setColorAt(0.80, QColor(255, 255, 255, 6))
+        shade.setColorAt(1.00, QColor(255, 255, 255, 30))
+        painter.fillRect(inner, shade)
+
+        # درخشش لبه‌های چپ و راست (همان `.glow` با ماسک کناره‌ها)
+        side = min(24.0, inner.width() * .16)
+        for edge, direction in ((inner.left(), 1.0), (inner.right(), -1.0)):
+            glow = QLinearGradient(edge, 0, edge + side * direction, 0)
+            glow.setColorAt(0.0, QColor(236, 240, 242, 95))
+            glow.setColorAt(1.0, QColor(236, 240, 242, 0))
+            painter.fillRect(QRectF(min(edge, edge + side * direction), inner.top(),
+                                    side, inner.height()), glow)
+
+    if lift > .02:
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor(255, 255, 255, int(14 * lift)))
+        painter.drawPath(path)
+    if tint is not None:
+        tinted = QColor(tint)
+        tinted.setAlpha(int(tinted.alpha() * (0.55 + 0.45 * lift)))
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(tinted)
+        painter.drawPath(path)
+    painter.restore()
+
+    # رینگ سفید + خط روشن بالا و پایین
+    painter.setBrush(Qt.NoBrush)
+    painter.setPen(QPen(RIM, 1.4))
+    painter.drawPath(path)
+    if highlights:
+        for y, alpha, thickness in ((body.top() + 1.2, 210, 1.4),
+                                    (body.bottom() - 1.2, 150, 1.2)):
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(QColor(255, 255, 255, int(alpha * (0.55 + 0.45 * lift))))
+            painter.drawRoundedRect(
+                QRectF(body.left() + radius * .45, y, body.width() - radius * .9, thickness),
+                thickness / 2, thickness / 2)
 
 
 class GlassButton(QAbstractButton):
@@ -114,16 +217,14 @@ class GlassButton(QAbstractButton):
         super().__init__(parent)
         self._role = role if role in ("small", "primary") else "small"
         self._running = False
-        self._lift = _Spring(self)
-        self._press = _Spring(self, 220)
-        self._glass = None
-        self._glass_key = None
+        self._lift = Spring(self)
+        self._press = Spring(self, 220)
+        self._cache = GlassCache()
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.setText(text)
 
-    # ── API ───────────────────────────────────────────────────────────────
     def set_running(self, running: bool) -> None:
         """حالت STOP (اجرای فعال) رنگ شیشه را عوض می‌کند."""
         self._running = bool(running)
@@ -138,7 +239,6 @@ class GlassButton(QAbstractButton):
     def minimumSizeHint(self) -> QSize:  # noqa: N802
         return self.sizeHint()
 
-    # ── حرکت ──────────────────────────────────────────────────────────────
     def enterEvent(self, event):  # noqa: N802
         self._lift.to(1.0)
         super().enterEvent(event)
@@ -155,18 +255,6 @@ class GlassButton(QAbstractButton):
     def mouseReleaseEvent(self, event):  # noqa: N802
         self._press.to(0.0)
         super().mouseReleaseEvent(event)
-
-    # ── نقاشی ─────────────────────────────────────────────────────────────
-    def _glass_for(self, size: QSize) -> QImage:
-        try:
-            origin = self.mapTo(self.window(), QPoint(0, 0))
-        except Exception:
-            origin = self.pos()
-        key = (size.width(), size.height(), origin.x(), origin.y())
-        if self._glass is None or self._glass_key != key:
-            self._glass = _glass_image(size, QPointF(origin.x() * .45, origin.y() * .45))
-            self._glass_key = key
-        return self._glass
 
     def paintEvent(self, event):  # noqa: N802
         width, height = self.width(), self.height()
@@ -185,93 +273,24 @@ class GlassButton(QAbstractButton):
 
         body = QRectF(1.5, 1.5, width - 3.0, height - 3.0)
         radius = body.height() / 2.0
-        path = QPainterPath()
-        path.addRoundedRect(body, radius, radius)
-
-        enabled = self.isEnabled()
         accent = "#FF7A93" if self._running else T.WHITE
-
-        # سایهٔ بیرونی
-        for step in range(5, 0, -1):
-            painter.setPen(Qt.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 10))
-            painter.drawRoundedRect(body.adjusted(-step * .7, -step * .4,
-                                                  step * .7, step * .7 + 2.5),
-                                    radius + step * .7, radius + step * .7)
-
-        # بدنهٔ تیرهٔ پشت شیشه
-        base = QLinearGradient(body.left(), body.top(), body.left(), body.bottom())
-        if self._running:
-            base.setColorAt(0.0, QColor(18, 10, 12))
-            base.setColorAt(1.0, QColor(6, 3, 4))
-        else:
-            base.setColorAt(0.0, QColor(16, 11, 13))
-            base.setColorAt(1.0, QColor(4, 2, 3))
-        painter.setPen(Qt.NoPen)
-        painter.setBrush(base)
-        painter.drawPath(path)
-
-        # شیشه: پس‌زمینهٔ جابه‌جاشده + باندهای تیره/روشن
-        painter.save()
-        painter.setClipPath(path)
-        inset = QRectF(3.0, 3.0, width - 6.0, height - 6.0)
-        painter.drawImage(inset.topLeft(), self._glass_for(self.size()))
-
-        shade = QLinearGradient(inset.left(), inset.top(), inset.left(), inset.bottom())
-        shade.setColorAt(0.00, QColor(0, 0, 0, 150))
-        shade.setColorAt(0.30, QColor(0, 0, 0, 60))
-        shade.setColorAt(0.80, QColor(255, 255, 255, 6))
-        shade.setColorAt(1.00, QColor(255, 255, 255, 30))
-        painter.fillRect(inset, shade)
-
-        # درخشش لبه‌های چپ و راست (همان `.glow` با ماسک کناره‌ها)
-        side = min(24.0, width * .16)
-        left_glow = QLinearGradient(inset.left(), 0, inset.left() + side, 0)
-        left_glow.setColorAt(0.0, QColor(236, 240, 242, 95))
-        left_glow.setColorAt(1.0, QColor(236, 240, 242, 0))
-        painter.fillRect(QRectF(inset.left(), inset.top(), side, inset.height()), left_glow)
-        right_glow = QLinearGradient(inset.right(), 0, inset.right() - side, 0)
-        right_glow.setColorAt(0.0, QColor(236, 240, 242, 95))
-        right_glow.setColorAt(1.0, QColor(236, 240, 242, 0))
-        painter.fillRect(QRectF(inset.right() - side, inset.top(), side, inset.height()),
-                         right_glow)
-
-        if self._lift.value > 0.02:
-            painter.setPen(Qt.NoPen)
-            painter.setBrush(QColor(255, 255, 255, int(14 * self._lift.value)))
-            painter.drawPath(path)
-        if self._running:
-            painter.setPen(Qt.NoPen)
-            painter.setBrush(QColor(183, 37, 63, int(40 + 40 * self._lift.value)))
-            painter.drawPath(path)
-        painter.restore()
-
-        # رینگ سفید + خط روشن بالا و پایین
-        painter.setBrush(Qt.NoBrush)
-        painter.setPen(QPen(RIM, 1.4))
-        painter.drawPath(path)
-        for y, alpha, thickness in ((body.top() + 1.2, 210, 1.4),
-                                    (body.bottom() - 1.2, 150, 1.2)):
-            highlight = QRectF(body.left() + radius * .45, y,
-                               body.width() - radius * .9, thickness)
-            painter.setPen(Qt.NoPen)
-            painter.setBrush(QColor(255, 255, 255, int(alpha * (0.55 + 0.45 * self._lift.value))))
-            painter.drawRoundedRect(highlight, thickness / 2, thickness / 2)
+        paint_glass(painter, body, radius, glass_offset(self), self._cache,
+                    tint=QColor(183, 37, 63, 80) if self._running else None,
+                    lift=self._lift.value)
 
         if self.hasFocus():
             painter.setBrush(Qt.NoBrush)
             painter.setPen(QPen(FOCUS, 2.0))
-            focus_rect = body.adjusted(-3.0, -3.0, 3.0, 3.0)
-            painter.drawRoundedRect(focus_rect, radius + 3, radius + 3)
+            painter.drawRoundedRect(body.adjusted(-3.0, -3.0, 3.0, 3.0),
+                                    radius + 3, radius + 3)
 
-        # نوشته
         font = QFont(self.font())
         font.setPointSizeF(18.0 if self._role == "primary" else max(8.5, font.pointSizeF() - .5))
         font.setWeight(QFont.DemiBold)
         font.setLetterSpacing(QFont.PercentageSpacing, 101)
         painter.setFont(font)
         text_rect = QRectF(0, 0, width, height)
-        if not enabled:
+        if not self.isEnabled():
             painter.setPen(QColor(231, 214, 218, 110))
         else:
             if self._lift.value > .05:
@@ -282,4 +301,130 @@ class GlassButton(QAbstractButton):
                     painter.drawText(text_rect.translated(dx, dy), Qt.AlignCenter, self.text())
             painter.setPen(QColor(255, 255, 255) if not self._running else QColor(accent))
         painter.drawText(text_rect, Qt.AlignCenter, self.text())
+        painter.end()
+
+
+class GlassSwitch(QAbstractButton):
+    """کلید روشن/خاموش قانون‌ها با همان شیشهٔ مایع."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setCheckable(True)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFixedSize(52, 28)
+        self._cache = GlassCache()
+        self._lift = Spring(self)
+        self._knob = Spring(self, 300)
+        self._knob.snap(0.0)
+        self.toggled.connect(self._follow)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        return QSize(52, 28)
+
+    def _follow(self, on: bool) -> None:
+        self._knob.to(1.0 if on else 0.0)
+
+    def showEvent(self, event):  # noqa: N802
+        self._knob.snap(1.0 if self.isChecked() else 0.0)
+        super().showEvent(event)
+
+    def enterEvent(self, event):  # noqa: N802
+        self._lift.to(1.0)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):  # noqa: N802
+        self._lift.to(0.0)
+        super().leaveEvent(event)
+
+    def paintEvent(self, event):  # noqa: N802
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
+        body = QRectF(1.5, 3.5, self.width() - 3.0, self.height() - 7.0)
+        radius = body.height() / 2.0
+        paint_glass(painter, body, radius, glass_offset(self), self._cache,
+                    tint=QColor(140, 16, 36, 150) if self.isChecked() else None,
+                    lift=self._lift.value, inset=2.0)
+
+        knob = body.height() - 5.0
+        travel = body.width() - knob - 5.0
+        x = body.left() + 2.5 + travel * min(1.0, max(0.0, self._knob.value))
+        sphere = QRectF(x, body.top() + 2.5, knob, knob)
+
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 110))
+        painter.drawEllipse(sphere.translated(0, 1.6))
+
+        glass = QRadialGradient(sphere.center() - QPointF(knob * .22, knob * .26), knob * .95)
+        glass.setColorAt(0.0, QColor(255, 255, 255))
+        glass.setColorAt(0.55, QColor(238, 233, 234))
+        glass.setColorAt(1.0, QColor(148, 138, 142))
+        painter.setBrush(glass)
+        painter.drawEllipse(sphere)
+
+        painter.setBrush(Qt.NoBrush)
+        painter.setPen(QPen(QColor(255, 255, 255, 215), 1.1))
+        painter.drawEllipse(sphere.adjusted(.5, .5, -.5, -.5))
+        painter.end()
+
+
+class GlassBell(QAbstractButton):
+    """زنگولهٔ تغییر حالت: دیسک شیشه‌ای با همان نور و رینگ."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedSize(56, 56)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setToolTip("تغییر حالت: ترن‌بال / کلاسیک")
+        self._cache = GlassCache()
+        self._lift = Spring(self)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        return QSize(56, 56)
+
+    def enterEvent(self, event):  # noqa: N802
+        self._lift.to(1.0)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):  # noqa: N802
+        self._lift.to(0.0)
+        super().leaveEvent(event)
+
+    def paintEvent(self, event):  # noqa: N802
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
+
+        side = min(self.width(), self.height()) - 2.0
+        lift = 1.8 * self._lift.value
+        body = QRectF((self.width() - side) / 2.0, (self.height() - side) / 2.0 - lift, side, side)
+        paint_glass(painter, body, side / 2.0, glass_offset(self), self._cache,
+                    tint=QColor(140, 16, 36, 120), lift=self._lift.value,
+                    inset=2.5, highlights=False)
+
+        scale = side / 56.0
+        painter.save()
+        painter.translate(body.center().x(), body.center().y())
+        painter.scale(scale, scale)
+
+        glyph = QPainterPath()
+        glyph.moveTo(-9.0, -7.0)
+        glyph.arcTo(QRectF(-9.0, -16.0, 18.0, 18.0), 180.0, -180.0)
+        glyph.lineTo(13.0, 8.0)
+        glyph.lineTo(-13.0, 8.0)
+        glyph.closeSubpath()
+
+        if self._lift.value > .05:
+            glow = QColor(255, 255, 255, int(90 * self._lift.value))
+            painter.setPen(QPen(glow, 3.0))
+            painter.setBrush(Qt.NoBrush)
+            painter.drawPath(glyph)
+        painter.setPen(QPen(QColor(255, 255, 255, 235), 1.5))
+        painter.setBrush(QColor(252, 246, 247))
+        painter.drawPath(glyph)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QColor(252, 246, 247))
+        painter.drawEllipse(QRectF(-2.4, -22.5, 4.8, 5.0))
+        painter.drawEllipse(QRectF(-2.6, 9.0, 5.2, 5.2))
+        painter.restore()
         painter.end()
