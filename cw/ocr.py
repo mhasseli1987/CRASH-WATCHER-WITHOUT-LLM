@@ -142,6 +142,29 @@ class Reader:
             "EngineConfig.onnxruntime.inter_op_num_threads": 1,
         })
 
+    def read_boxes(self, img: np.ndarray):
+        """Text with its box in image pixels: [(text, (x, y, w, h)), ...]."""
+        if img is None or not getattr(img, "size", 0):
+            return []
+        try:
+            result = self._engine(img, use_det=True, use_cls=True)
+        except Exception:
+            return []
+        boxes = getattr(result, "boxes", None)
+        texts = getattr(result, "txts", None)
+        if boxes is None or texts is None:
+            return []
+        found = []
+        for box, text in zip(boxes, texts):
+            try:
+                xs = [float(point[0]) for point in box]
+                ys = [float(point[1]) for point in box]
+            except (TypeError, ValueError, IndexError):
+                continue
+            found.append((str(text),
+                          (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))))
+        return found
+
     def read(self, img: np.ndarray, *, single_line: bool = False):
         if img is None or not getattr(img, "size", 0):
             return "", []

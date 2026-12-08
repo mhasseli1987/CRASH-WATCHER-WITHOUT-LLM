@@ -44,6 +44,13 @@ STUCK_AFTER = 45.0
 BET_QUEUED_WORDS = ('cancel', 'cacel', 'cance', 'canel')
 BET_OPEN_WORDS = ('bet',)
 STATE_OF = {"normal": "run", "bang": "bang", "won": "won"}
+# The site resizes the chart between rounds, so the bet panel moves about
+# 100 px. The stake and cash-out fields are found by their labels, and only
+# the stored rectangle is a fallback.
+FIELD_LABEL_TOP = .55      # share of the window that holds the bet panel
+FIELD_LABEL_WIDTH = .6     # the bet panel is on the left; the bet table is not
+FIELD_LABEL_GAP = 26       # label bottom to the input's centre line
+FIELD_READBACK = (150, 28)  # size of the value crop used to read it back
 
 
 def _thumb(img: np.ndarray) -> np.ndarray:
@@ -318,16 +325,83 @@ class Engine(QThread):
             self._record('waiting', reason=reason, **data)
             self.message.emit(message)
 
+    @staticmethod
+    def _box_text(grabber, reader, region, left_only=False) -> str:
+        """OCR of one monitor-relative region, enlarged like the site fields."""
+        if not region:
+            return ''
+        image = grabber.grab(region)
+        if image is None or not getattr(image, 'size', 0):
+            return ''
+        if left_only:
+            width = int(image.shape[1] * .45) or image.shape[1]
+            image = image[:, :width]
+        enlarged = cv2.resize(image, None, fx=6, fy=6, interpolation=cv2.INTER_CUBIC)
+        return reader.read(enlarged)[0]
+
+    def _field_anchor(self, grabber, reader, key):
+        """Point and read-back box of a site field, found by its label.
+
+        Returns (point, region) in monitor-relative pixels, or None. The chart
+        is resized between rounds, so the bet panel sits about 100 px lower in
+        one state; a stored rectangle then crops empty pixels and the value
+        can never be verified.
+        """
+        window = self.store.get('edge_window')
+        if not isinstance(window, dict) or int(window.get('width') or 0) <= 0:
+            return None
+        box = {'monitor': int(window.get('monitor', 1)), 'x': int(window['x']),
+               'y': int(window['y']), 'width': int(window['width']),
+               'height': int(window['height'])}
+        grab = getattr(grabber, 'grab', None)
+        boxes_of = getattr(reader, 'read_boxes', None)
+        if not callable(grab) or not callable(boxes_of):
+            return None
+        frame = grab(box)
+        if not isinstance(frame, np.ndarray) or not frame.size:
+            return None
+        height, width = frame.shape[:2]
+        top = int(height * FIELD_LABEL_TOP)
+        band = frame[top:, :int(width * FIELD_LABEL_WIDTH)]
+        if not band.size:
+            return None
+        # The labels are big enough at 1:1; enlarging this band only costs time.
+        scale = 1
+        words = ('amount',) if key == 'amount' else ('auto', 'cash')
+        for text, (bx, by, _bw, bh) in boxes_of(band):
+            clean = ' '.join(str(text).lower().split())
+            if not all(word in clean for word in words):
+                continue
+            left = bx / scale
+            bottom = top + (by + bh) / scale
+            point = (int(box['x'] + left + 40),
+                     int(box['y'] + bottom + FIELD_LABEL_GAP))
+            region = {'monitor': box['monitor'],
+                      'x': int(box['x'] + left - 10),
+                      'y': int(box['y'] + bottom + FIELD_LABEL_GAP - 12),
+                      'width': FIELD_READBACK[0], 'height': FIELD_READBACK[1]}
+            return point, region
+        return None
+
     def _set_cashout(self, target, grabber, reader):
         """Auto cash out for this mode; the field moves between game tabs."""
-        region = (self.store.get(f"mode_regions.{self.mode}.auto_cashout_region")
-                  or self.store.get("classic_auto_cashout_region"))
-        if not region or self._stop or not self.store.get('live_bets', True):
+        if self._stop or not self.store.get('live_bets', True):
             return False
-        point = (region['x'] + region['width'] // 3, region['y'] + region['height'] // 2)
+        anchor = self._field_anchor(grabber, reader, 'cashout')
+        if anchor:
+            point, region = anchor
+        else:
+            region = (self.store.get(f"mode_regions.{self.mode}.auto_cashout_region")
+                      or self.store.get("classic_auto_cashout_region"))
+            if not region:
+                return False
+            point = (region['x'] + region['width'] // 3,
+                     region['y'] + region['height'] // 2)
+        return self._type_cashout(target, grabber, reader, point, region)
+
+    def _type_cashout(self, target, grabber, reader, point, region):
+        """Type the target and read it back; one unreadable pass is retried."""
         x, y = to_absolute(point, grabber.monitors(), int(region.get('monitor', 1)))
-        # A single unreadable OCR pass must not fail a correct cash-out setting,
-        # so the read-back is retried before the value is rejected.
         verified = False
         for _attempt in range(2):
             if self._stop:
@@ -344,20 +418,14 @@ class Engine(QThread):
         self._record('auto_cashout_setting', target=target, readback=None, verified=verified)
         return verified
 
-    @staticmethod
-    def _read_cashout(grabber, reader, region):
+    @classmethod
+    def _read_cashout(cls, grabber, reader, region):
         """Read the Auto cash out field back from the page.
 
         OCR misses the small value when the whole wide field is cropped; the
         value sits at its left edge, so only that part is enlarged.
         """
-        image = grabber.grab(region)
-        if image is None or not getattr(image, 'size', 0):
-            return None
-        width = int(image.shape[1] * .45) or image.shape[1]
-        enlarged = cv2.resize(image[:, :width], None, fx=6, fy=6,
-                              interpolation=cv2.INTER_CUBIC)
-        text, _ = reader.read(enlarged)
+        text = cls._box_text(grabber, reader, region, left_only=True)
         return parse_result_multiplier(text)
 
     def _read_region_text(self, key, grabber, reader):
@@ -404,26 +472,24 @@ class Engine(QThread):
             return 'loss'
         return None
 
-    def _amount_field_text(self, grabber, reader) -> str:
+    def _amount_field_text(self, grabber, reader, region=None) -> str:
         """The stake input as OCR sees it (enlarged like the cash-out field)."""
-        region = self.store.get(f'mode_regions.{self.mode}.amount_region')
-        if not region:
-            return ''
-        image = grabber.grab(region)
-        if image is None or not getattr(image, 'size', 0):
-            return ''
-        enlarged = cv2.resize(image, None, fx=6, fy=6, interpolation=cv2.INTER_CUBIC)
-        return reader.read(enlarged)[0]
+        return self._box_text(
+            grabber, reader,
+            region or self.store.get(f'mode_regions.{self.mode}.amount_region'))
 
-    def _read_amount(self, grabber, reader):
+    def _read_amount(self, grabber, reader, region=None):
         """Strict read of the field: one number only (used for the base stake)."""
-        return parse_amount(self._amount_field_text(grabber, reader))
+        return parse_amount(self._amount_field_text(grabber, reader, region))
 
-    def _amount_is_set(self, grabber, reader, amount) -> bool:
-        return amount_matches(self._amount_field_text(grabber, reader), amount)
+    def _amount_is_set(self, grabber, reader, amount, region=None) -> bool:
+        return amount_matches(self._amount_field_text(grabber, reader, region), amount)
 
     def _start_stakes(self, grabber, reader):
-        if not self.store.get(f'mode_regions.{self.mode}.amount_region'):
+        anchor = self._field_anchor(grabber, reader, 'amount')
+        region = (anchor[1] if anchor else
+                  self.store.get(f'mode_regions.{self.mode}.amount_region'))
+        if not region:
             raise ValueError(
                 'ناحیهٔ فیلد مبلغ شرط تنظیم نشده؛ «فیلد مبلغ شرط» را از '
                 'کالیبراسیون انتخاب کنید')
@@ -434,8 +500,8 @@ class Engine(QThread):
             # The tiny stake field reads badly now and then: only two
             # identical reads count as the site's stake.
             for _attempt in range(4):
-                first = self._read_amount(grabber, reader)
-                if first is not None and first == self._read_amount(grabber, reader):
+                first = self._read_amount(grabber, reader, region)
+                if first is not None and first == self._read_amount(grabber, reader, region):
                     base = first
                     break
                 time.sleep(.2)
@@ -451,14 +517,19 @@ class Engine(QThread):
     def _set_amount(self, amount, grabber, reader):
         if self._stop or not self.store.get('live_bets', True):
             return False
-        region = self.store.get(f'mode_regions.{self.mode}.amount_region')
-        if not region:
-            return False
-        if self._amount_is_set(grabber, reader, amount):
+        anchor = self._field_anchor(grabber, reader, 'amount')
+        if anchor:
+            point, region = anchor
+        else:
+            region = self.store.get(f'mode_regions.{self.mode}.amount_region')
+            if not region:
+                return False
+            point = (region['x'] + region['width'] // 3,
+                     region['y'] + region['height'] // 2)
+        if self._amount_is_set(grabber, reader, amount, region):
             return True
         if self._stop:
             return False
-        point = (region['x'] + region['width'] // 3, region['y'] + region['height'] // 2)
         x, y = to_absolute(point, grabber.monitors(), int(region.get('monitor', 1)))
         # The tiny stake field is read back badly now and then; a doubled stake
         # must not be abandoned (or bet unverified) because of one miss, so the
@@ -470,7 +541,7 @@ class Engine(QThread):
                 return False
             set_numeric_value(x, y, amount)
             for _read in range(4):
-                readback = self._amount_field_text(grabber, reader)
+                readback = self._amount_field_text(grabber, reader, region)
                 if amount_matches(readback, amount):
                     verified = True
                     break
@@ -495,7 +566,7 @@ class Engine(QThread):
             region = (self.store.get(f'mode_regions.{self.mode}.auto_cashout_region')
                       or (self.store.get('classic_auto_cashout_region')
                           if self.mode == 'classic' else None))
-            if region is None:
+            if region is None and self._field_anchor(grabber, reader, 'cashout') is None:
                 # Typing a target into an uncalibrated rectangle is how a stake
                 # would land in the wrong field; skip the step and say so.
                 self._record('cashout_region_missing')
