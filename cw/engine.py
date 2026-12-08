@@ -416,11 +416,25 @@ class Engine(QThread):
         return amount_matches(self._amount_field_text(grabber, reader), amount)
 
     def _start_stakes(self, grabber, reader):
+        if not self.store.get(f'mode_regions.{self.mode}.amount_region'):
+            raise ValueError(
+                'ناحیهٔ فیلد مبلغ شرط تنظیم نشده؛ «فیلد مبلغ شرط» را از '
+                'کالیبراسیون انتخاب کنید')
         base = self.store.get(f'base_stakes.{self.mode}')
+        if isinstance(base, str) and not base.strip():
+            base = None
         if base is None:
-            base = self._read_amount(grabber, reader)
-            if base is None or base != self._read_amount(grabber, reader):
-                raise ValueError('مبلغ پایه از ورودی سایت تأیید نشد')
+            # The tiny stake field reads badly now and then: only two
+            # identical reads count as the site's stake.
+            for _attempt in range(4):
+                first = self._read_amount(grabber, reader)
+                if first is not None and first == self._read_amount(grabber, reader):
+                    base = first
+                    break
+                time.sleep(.2)
+            if base is None:
+                raise ValueError(
+                    'مبلغ پایه از ورودی سایت تأیید نشد؛ مبلغ پایه را در تنظیمات وارد کنید')
             self.store.set(f'base_stakes.{self.mode}', str(base))
             self.store.save()
         stakes = StakeProgression(base)

@@ -36,6 +36,7 @@ SLOTS = (("normal", "در حال اجرا"), ("bang", "BANG"), ("won", "YOU WON"
 SLOT_NAMES = dict(SLOTS)
 X2_NAME = "x2 -- /2"
 BET_BUTTON_NAME = "دکمهٔ Bet"
+AMOUNT_NAME = "فیلد مبلغ شرط"
 HISTORY_NAME = "نمودار ۶ ضریب آخر"
 COLORS_NAME = "نمودار رنگ‌ها"
 STATE_TEXT = {"run": "در حال اجرا", "bang": "BANG", "won": "YOU WON"}
@@ -338,6 +339,13 @@ class MainWindow(QWidget):
         layout.addWidget(self.bet_button_slot)
         layout.addWidget(bet_button_hint)
 
+        self.amount_slot = RegionSlot(AMOUNT_NAME)
+        self.amount_slot.requested.connect(self.pick_amount_region)
+        amount_hint = QLabel("کادر دور فیلد مبلغ شرط؛ مبلغ پایه از همین‌جا خوانده می‌شود")
+        amount_hint.setObjectName("cardHint")
+        layout.addWidget(self.amount_slot)
+        layout.addWidget(amount_hint)
+
         self.history_slot = RegionSlot(HISTORY_NAME)
         self.history_slot.requested.connect(self.pick_history)
         history_hint = QLabel("تاریخچهٔ ۶تایی؛ جمع‌آوری تا ۱۰ نتیجه، سپس ۶ دست با برنامهٔ ثابت")
@@ -419,6 +427,20 @@ class MainWindow(QWidget):
         self.play_spin = make_spin_row("تعداد دست در هر چرخه", "play_count", 1, 500, 0, 1)
         self.stop_loss_spin = make_spin_row("حدضرر (۰ = بی‌اثر)", "stop_loss", 0, 1000000, 8, 0.1)
         self.take_profit_spin = make_spin_row("حد سود (۰ = بی‌اثر)", "take_profit", 0, 1000000, 8, 0.1)
+
+        stake_row = QHBoxLayout()
+        stake_row.setSpacing(8)
+        stake_label = QLabel("مبلغ پایهٔ شرط (۰ = خواندن از سایت)")
+        stake_label.setObjectName("cardHint")
+        self.stake_spin = QDoubleSpinBox()
+        self.stake_spin.setDecimals(2)
+        self.stake_spin.setRange(0, 1000000)
+        self.stake_spin.setSingleStep(0.5)
+        self.stake_spin.setValue(self._base_stake_value())
+        self.stake_spin.valueChanged.connect(self._on_stake_changed)
+        stake_row.addWidget(stake_label, 1)
+        stake_row.addWidget(self.stake_spin)
+        layout.addLayout(stake_row)
         return card
 
     def _start_button(self) -> QWidget:
@@ -488,6 +510,10 @@ class MainWindow(QWidget):
         self.store.set("bot_mode", self.mode)
         self.store.save()
         self._load_rules()
+        self._load_samples()
+        self.stake_spin.blockSignals(True)
+        self.stake_spin.setValue(self._base_stake_value())
+        self.stake_spin.blockSignals(False)
         self.message.setText("حالت: " + self.mode_title.text())
 
     # ── کالیبراسیون ──────────────────────────────────────────────────────
@@ -503,6 +529,8 @@ class MainWindow(QWidget):
         self.bet_button_slot.set_region(
             self.store.get(f"mode_regions.{self.mode}.bet_button_region")
             or self.store.get("bet_button_region"))
+        self.amount_slot.set_region(
+            self.store.get(f"mode_regions.{self.mode}.amount_region"))
         self.history_slot.set_region(self.store.get("history_region"))
         self.colors_slot.set_region(self.store.get("colors_region"))
         points = self.store.get("bet_points", {}) or {}
@@ -567,6 +595,26 @@ class MainWindow(QWidget):
 
     def pick_bet_button(self) -> None:
         self._pick_region("bet_button_region", self.bet_button_slot, "bet_button.png")
+
+    def pick_amount_region(self) -> None:
+        self._pick_region(f"mode_regions.{self.mode}.amount_region",
+                          self.amount_slot, "amount.png")
+
+    def _base_stake_value(self) -> float:
+        try:
+            return max(0.0, float(self.store.get(f"base_stakes.{self.mode}")))
+        except (TypeError, ValueError):
+            return 0.0
+
+    def _on_stake_changed(self, value: float) -> None:
+        if value <= 0:
+            self.store.set(f"base_stakes.{self.mode}", None)
+            self.message.setText("مبلغ پایه پاک شد؛ در شروع از سایت خوانده می‌شود")
+        else:
+            text = f"{value:.2f}".rstrip("0").rstrip(".")
+            self.store.set(f"base_stakes.{self.mode}", text)
+            self.message.setText(f"مبلغ پایه: {text}")
+        self.store.save()
 
     def pick_history(self) -> None:
         self._pick_region("history_region", self.history_slot, "history.png")
