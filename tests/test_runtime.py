@@ -16,6 +16,7 @@ from cw.capture import Grabber
 from cw.engine import Engine
 from cw.ocr import Reader
 from cw.rules import Decision
+from cw.screen_calibration import read_history, read_result
 from cw.settings import Store
 
 
@@ -63,6 +64,7 @@ class RuntimeTests(unittest.TestCase):
 
     def test_both_modes_reach_windows_mouse_api(self):
         store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        store.set('edge_window', None)
         store.set('classic_bet_point', [100, 200])
         store.set('bet_points.red', [300, 400])
         store.set('bet_point_monitor', 1)
@@ -77,6 +79,28 @@ class RuntimeTests(unittest.TestCase):
                 self.assertEqual(api.events, [('move', *expected), ('mouse', 2),
                                              ('mouse', 4), ('move', 12, 34)])
                 engine._record.assert_not_called()
+
+    def test_classic_click_follows_the_live_button_and_ignores_an_unlabelled_box(self):
+        store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        store.set('edge_window', dict(x=33, y=67, width=1377, height=905))
+        store.set('classic_bet_point', None)
+        engine = Engine(store, 'classic')
+        engine._record = Mock()
+        frame = np.zeros((453, 826, 3), dtype=np.uint8)
+        button = cv2.imread(str(Path(engine_mod.__file__).parent / 'assets' / 'bet_next_round.png'))
+        height, width = button.shape[:2]
+        grabber = SimpleNamespace(monitors=lambda: [{}, {'left': 0, 'top': 0}],
+                                  grab=lambda _: frame)
+        with patch.object(engine_mod, 'focus_game_window', return_value=True), \
+             patch.object(engine_mod, 'click_point') as click:
+            for y in (100, 200):
+                frame.fill(0)
+                frame[y:y + height, 377:377 + width] = button
+                self.assertTrue(engine._click('red', grabber))
+                click.assert_called_with(410 + width // 2, 519 + y + height // 2, True)
+            frame[200:200 + height, 377:377 + width] = (0, 180, 90)
+            self.assertFalse(engine._click('red', grabber))
+            self.assertEqual(click.call_count, 2)
 
     def test_stake_typing_keeps_the_point_and_drops_the_trailing_zeros(self):
         api = FakeUser32()
@@ -184,6 +208,7 @@ class RuntimeTests(unittest.TestCase):
 
     def test_turnbal_stages_the_cashout_like_classic(self):
         store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        store.set_enabled('turnbal', 'cashout', True)
         store.set('mode_regions.turnbal.auto_cashout_region',
                   {'monitor': 1, 'x': 10, 'y': 20, 'width': 120, 'height': 30})
         store.set('mode_regions.turnbal.amount_region',
@@ -196,15 +221,18 @@ class RuntimeTests(unittest.TestCase):
         cashout.assert_called_once()
         self.assertEqual(cashout.call_args[0][0], 1.6)
 
-    def test_turnbal_without_a_cashout_region_still_bets(self):
+    def test_turnbal_with_auto_cashout_enabled_requires_a_cashout_region(self):
         store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        store.set_enabled('turnbal', 'cashout', True)
+        store.set('edge_window', None)
+        store.set('mode_regions.turnbal.auto_cashout_region', None)
+        store.set('classic_auto_cashout_region', None)
         engine = Engine(store, 'turnbal')
         engine._record = Mock()
-        engine.message = Mock()
-        with patch.object(Engine, '_set_cashout') as cashout, \
-             patch.object(Engine, '_set_amount', return_value=True):
-            engine._stage_entry(Decision('x', 'green', 1.6), Decimal('2'), Mock(), Mock())
-        cashout.assert_not_called()
+        with patch.object(Engine, '_set_amount') as amount:
+            with self.assertRaisesRegex(ValueError, 'Auto cash out'):
+                engine._stage_entry(Decision('x', 'green', 1.6), Decimal('2'), Mock(), Mock())
+        amount.assert_not_called()
         engine._record.assert_called_once_with('cashout_region_missing')
 
     def test_cashout_field_follows_the_mode_region(self):
@@ -223,6 +251,42 @@ class RuntimeTests(unittest.TestCase):
         x, y = typed.call_args[0][:2]
         self.assertGreaterEqual(x, turnbal['x'])
         self.assertLess(x, turnbal['x'] + turnbal['width'])
+
+    def test_field_anchor_tracks_a_recognized_label_when_the_panel_moves(self):
+        store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        store.set('edge_window', dict(x=33, y=67, width=600, height=400))
+        engine = Engine(store, 'classic')
+        frame = np.zeros((400, 600, 3), dtype=np.uint8)
+        label = np.zeros((22, 100, 3), dtype=np.uint8)
+        cv2.putText(label, 'Auto cash out', (1, 16), cv2.FONT_HERSHEY_SIMPLEX,
+                    .4, (255, 255, 255), 1)
+        grabber = SimpleNamespace(grab=lambda _: frame)
+        reader = SimpleNamespace(read_boxes=Mock(return_value=[('Auto cash out', (130, 30, 100, 22))]))
+        for offset in (30, 110):
+            frame.fill(0)
+            y = int(400 * engine_mod.FIELD_LABEL_TOP) + offset
+            frame[y:y + 22, 130:230] = label
+            point, _ = engine._field_anchor(grabber, reader, 'cashout')
+            self.assertEqual(point, (203, 67 + y + 22 + engine_mod.FIELD_LABEL_GAP))
+        reader.read_boxes.assert_called_once()
+
+    def test_auto_history_uses_each_visible_card_at_its_current_height(self):
+        for y in (22, 107):
+            image = np.zeros((150, 445, 3), dtype=np.uint8)
+            for x in range(20, 400, 70):
+                cv2.circle(image, (x, y), 7, (0, 170, 80), -1)
+            samples = ['2.46x', '1.25x', '9.30x', '1.54x', '14.78x', '1.15x']
+            reader = SimpleNamespace(read_line=Mock(side_effect=samples))
+            self.assertEqual(read_history(image, 6, reader), [2.46, 1.25, 9.3, 1.54, 14.78, 1.15])
+
+    def test_auto_result_rejects_multipliers_with_a_missing_decimal_separator(self):
+        image = np.zeros((200, 400, 3), dtype=np.uint8)
+        cv2.putText(image, '9.61x', (123, 108), cv2.FONT_HERSHEY_SIMPLEX, 1.6,
+                    (255, 255, 255), 3)
+        reader = SimpleNamespace(read_line=Mock(return_value='961x'))
+        self.assertEqual(read_result(image, reader), (None, None, ''))
+        reader.read_line.return_value = '9.61x'
+        self.assertEqual(read_result(image, reader), (9.61, 'run', '9.61x'))
 
 if __name__ == '__main__':
     unittest.main()

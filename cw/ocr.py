@@ -147,7 +147,7 @@ class Reader:
         if img is None or not getattr(img, "size", 0):
             return []
         try:
-            result = self._engine(img, use_det=True, use_cls=True)
+            result = self._engine(img, use_det=True, use_cls=False)
         except Exception:
             return []
         boxes = getattr(result, "boxes", None)
@@ -164,6 +164,9 @@ class Reader:
             found.append((str(text),
                           (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))))
         return found
+
+    def read_line(self, img: np.ndarray) -> str:
+        return self.read(img, single_line=True)[0]
 
     def read(self, img: np.ndarray, *, single_line: bool = False):
         if img is None or not getattr(img, "size", 0):

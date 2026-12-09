@@ -14,7 +14,7 @@ class Batch:
         self.completed = 0
         self._seed_only = False
 
-    def observe(self, pairs):
+    def observe(self, pairs, *, resync_on_gap=False):
         """Merge overlapping history windows; never count repeated screenshots."""
         pairs = list(pairs)
         if not pairs:
@@ -33,7 +33,10 @@ class Batch:
                     overlap = size
                     break
             if not overlap:
-                return []  # Ambiguous OCR or a gap: do not fabricate observations.
+                if not resync_on_gap or self.plan:
+                    return []
+                # Restart observations from the verified row after a gap.
+                self.samples.clear()
             fresh = pairs[overlap:]
         self.previous = pairs
         if not self.plan:

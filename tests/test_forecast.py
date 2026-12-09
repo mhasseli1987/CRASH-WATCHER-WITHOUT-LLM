@@ -66,6 +66,7 @@ def run_engine(engine, reader_text, clicks, events, limit=60, click=None):
         return True
 
     engine._click = click or default_click
+    engine._set_cashout = lambda *_: True
 
     class Grabber:
         def grab(self, region):

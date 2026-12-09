@@ -12,7 +12,10 @@ from cw.stakes import StakeProgression
 from cw.ocr import amount_matches, parse_amount, parse_wallet
 
 def new_store():
-    return Store(Path(__file__).parent / "unused-test-settings.json")
+    store = Store(Path(__file__).parent / "unused-test-settings.json")
+    for mode in ('classic', 'turnbal'):
+        store.set(f'rules.{mode}.cashout', False)
+    return store
 
 
 def pair(v):
@@ -120,7 +123,10 @@ class BatchTests(unittest.TestCase):
                 clicks, events, amounts = [], [], []
                 seq = [pair(1.2 + i * .17) for i in range(60)]
                 store = new_store()
+                store.set('edge_window', None)
+                store.set(f'rules.{mode}.cashout', True)
                 engine = Engine(store, mode)
+                engine._place_game_window = lambda: None
                 def read_charts(*_):
                     entries_count = len(clicks)
                     if entries_count % 6:
@@ -134,9 +140,10 @@ class BatchTests(unittest.TestCase):
                         engine.stop()
                 engine._record = record
                 engine._start_stakes = lambda *_: StakeProgression('0.00000001')
-                engine._set_cashout = lambda *_: True
+                cashout_writes = []
+                engine._set_cashout = lambda target, *_: cashout_writes.append(target) or True
                 engine._set_amount = lambda amount, *_: amounts.append(amount) or True
-                outcomes = ['loss', 'loss', 'win', 'loss', 'win', 'win'] * 2
+                outcomes = ['loss'] * 5 + ['win', 'loss', 'loss', 'win', 'loss', 'win', 'win']
                 targets = []
                 engine.decision.connect(
                     lambda _title, _color, target: targets.append(target))
@@ -151,7 +158,7 @@ class BatchTests(unittest.TestCase):
                                 stake = Decimal('0.00000001')
                             else:
                                 total -= stake
-                                stake *= 2
+                                stake = Decimal('0.00000001') if stake == Decimal('0.00000008') else stake * 2
                     return float(total)
                 engine._read_balance = balance
                 class FakeGrabber:
@@ -175,8 +182,13 @@ class BatchTests(unittest.TestCase):
                 self.assertEqual(len(entries), 12)
                 self.assertEqual([d['cycle'] for d in entries], [1]*6 + [2]*6)
                 self.assertEqual([d['number'] for d in entries], [1,2,3,4,5,6]*2)
-                self.assertEqual([Decimal(d['stake']) for d in entries[:5]],
-                                 list(map(Decimal,['.00000001','.00000002','.00000004','.00000001','.00000002'])))
+                self.assertEqual([Decimal(d['stake']) for d in entries[:6]],
+                                 [Decimal('.00000001') * n for n in (1, 2, 4, 8, 1, 2)])
+                targets = [1.90, 1.70, 1.60, 1.40, 1.90, 1.70,
+                           1.90, 1.70, 1.60, 1.90, 1.70, 1.90]
+                self.assertEqual([d['target'] for d in entries], targets)
+                self.assertEqual(cashout_writes, targets)
+                self.assertEqual(amounts, [Decimal(d['stake']) for d in entries])
                 self.assertEqual([d['outcome'] for d in settled], outcomes)
                 self.assertEqual(int(clicks[6][0]//5) - int(clicks[5][0]//5), 11)
                 self.assertEqual(len(clicks), 12)
@@ -324,6 +336,13 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(len(settled), 1)
         self.assertEqual(settled[0]['outcome'], 'win')
 
+    def test_fourth_loss_resets_the_stake_after_three_doubles(self):
+        stakes = StakeProgression('2')
+        self.assertEqual(stakes.amount, Decimal(2))
+        amounts = [stakes.settle('loss') for _ in range(9)]
+        self.assertEqual(amounts, [4, 8, 16, 2, 4, 8, 16, 2, 4])
+        self.assertEqual(stakes.settle('win'), Decimal(2))
+
     def test_unknown_outcome_does_not_change_stake(self):
         stake = StakeProgression('8')
         stake.settle('loss')
@@ -347,17 +366,18 @@ class BatchTests(unittest.TestCase):
         batch.observe(seq[5:11])
         self.assertEqual(batch.samples, seq[10:11])
 
-    def test_unexpected_wallet_delta_never_invents_an_outcome(self):
+    def test_unexpected_wallet_delta_at_the_limit_resets_without_inventing_an_outcome(self):
         clock, clicks, events = [0.0], [], []
         seq = [pair(1 + i*.13) for i in range(100)]
         engine = Engine(new_store(), 'turnbal')
         stakes = StakeProgression('8')
+        for _ in range(3):
+            stakes.settle('loss')
         engine._start_stakes = lambda *_: stakes
         engine._read_charts = lambda *_: seq[int(clock[0]//5):int(clock[0]//5)+6]
         engine._click = lambda *_: clicks.append(clock[0]) or True
         engine._set_amount = lambda *_: True
-        # A delta that is neither the stake nor the payout is a misread: no
-        # outcome may be invented from it, and the run must not end over it.
+        # An ambiguous delta cannot prove an outcome, even at the cap.
         engine._read_balance = lambda *_: 100.07 if clicks else 100.0
 
         def record(event, **data):

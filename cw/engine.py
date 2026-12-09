@@ -4,6 +4,7 @@ from __future__ import annotations
 import time
 import json
 import traceback
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -12,9 +13,9 @@ import numpy as np
 from PySide6.QtCore import QThread, Signal
 
 from .batch import Batch
-from .capture import Grabber, to_absolute
+from .capture import Grabber, monitor_local, to_absolute
 from .charts import sync_history
-from .clicker import click_point, focus_game_window, set_numeric_value
+from .clicker import click_point, focus_game_window, scroll_up, set_numeric_value
 from .window import capture_game_window, place_game_window
 from .forecast import Forecaster
 
@@ -22,6 +23,7 @@ from .ocr import (Reader, amount_matches, parse_result_multiplier, parse_multipl
                   text_state, parse_amount, parse_wallet)
 from .stakes import StakeProgression
 from .rules import classify, evaluate
+from .screen_calibration import HistoryNotVisible, detect_layout, read_history, read_result
 from .settings import ROOT
 
 CAL_DIR = ROOT / "calibration"
@@ -64,6 +66,14 @@ def _score(a: np.ndarray, b: np.ndarray) -> float:
     return float((a * b).mean())
 
 
+def _button_label(img):
+    mask = cv2.inRange(img, (190, 190, 190), (255, 255, 255))
+    x, y, width, height = cv2.boundingRect(mask)
+    if not width or not height:
+        return None
+    return cv2.resize(mask[y:y + height, x:x + width], (100, 32)).astype("float32")
+
+
 def _calibration_meta() -> dict:
     """Regions each state template was captured with, when recorded."""
     try:
@@ -95,11 +105,14 @@ class Engine(QThread):
     decision = Signal(str, str, float)    # عنوان قانون، رنگ، هدف کش‌اوت
     message = Signal(str)
     history_seen = Signal(list)          # آخرین ۶ ضریبِ خوانده‌شده از چارت‌ها
+    screen_fixed = Signal(str)
 
-    def __init__(self, store, mode: str, parent=None):
+    def __init__(self, store, mode: str, parent=None, *, auto_fix=False, fix_only=False):
         super().__init__(parent)
         self.store = store
         self.mode = mode
+        self.auto_fix = auto_fix or fix_only
+        self.fix_only = fix_only
         self._stop = False
         self._templates = {}
         self._templates_at = 0.0
@@ -116,6 +129,9 @@ class Engine(QThread):
         self._cashout_for = None   # cash-out target already written to the site
         self._balance = None       # last readable wallet balance
         self._exit_reason = None   # why the loop ended; recorded when it does
+        self._classic_labels = None
+        self._field_labels = {}
+        self._verified_amount = None
 
     def stop(self) -> None:
         self._stop = True
@@ -193,22 +209,26 @@ class Engine(QThread):
         """نمودار ۶ ضریب آخر و نمودار رنگ‌ها را از صفحه می‌خواند."""
         limit = int(self.store.get("history_count", 6) or 6)
         values = []
-        region = self.store.get("history_region")
+        scan = self.store.get("history_scan_region")
+        region = scan or self.store.get("history_region")
         if region and int(region.get("width") or 0) > 0:
             try:
                 image = grabber.grab(region)
                 if self._chart_image is not None and np.array_equal(image, self._chart_image):
                     values = list(self._chart_values)
                 else:
-                    # The history numbers are small; enlarging the crop improves OCR.
-                    enlarged = cv2.resize(image, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
-                    text, _scores = reader.read(enlarged)
-                    values = parse_multipliers(text, limit)
+                    if scan:
+                        values = read_history(image, limit, reader)
+                    else:
+                        enlarged = cv2.resize(image, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+                        text, _scores = reader.read(enlarged)
+                        values = parse_multipliers(text, limit)
                     if values:
                         self._chart_image = image.copy()
                         self._chart_values = list(values)
-            except Exception:
-                values = []
+            except Exception as exc:
+                self._waiting('history_capture_error', f'خطای خواندن تاریخچه: {exc}',
+                              error=type(exc).__name__)
         if not values:
             return []
         red_thr, yellow_thr = self._thresholds()
@@ -232,8 +252,54 @@ class Engine(QThread):
         region = self.store.get('result_region')
         return grabber.grab(region) if region else None
 
+    def _chart_result(self, grabber, reader):
+        image = self._result_image(grabber)
+        if self.store.get('screen_result_auto'):
+            return read_result(image, reader)
+        text, _ = reader.read(image, single_line=True)
+        value = parse_result_multiplier(text)
+        state = text_state(text)
+        if state is None and isinstance(image, np.ndarray) and image.size:
+            state = self._match_state(image)
+        return value, state or ('run' if value is not None else None), text
+
     def _button_region(self):
         return self.store.get(f"mode_regions.{self.mode}.bet_button_region") or self.store.get("bet_button_region")
+
+    def _classic_button_region(self, grabber):
+        """Locate the site's enabled Bet or Bet (Next round) button."""
+        window = self.store.get("edge_window")
+        if self.mode != "classic" or not window:
+            return None
+        monitors = grabber.monitors()
+        region = monitor_local(dict(window, monitor=window.get('monitor', 1)), monitors)
+        region["y"] += region["height"] // 2
+        region["height"] -= region["height"] // 2
+        region["width"] = int(region["width"] * FIELD_LABEL_WIDTH)
+        frame = grabber.grab(region)
+        if frame is None or not frame.size:
+            return None
+        if self._classic_labels is None:
+            assets = Path(__file__).resolve().parent / "assets"
+            self._classic_labels = [
+                _button_label(cv2.imread(str(assets / name)))
+                for name in ("bet_ready.png", "bet_next_round.png")
+                if (assets / name).is_file()
+            ]
+        hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+        mask = cv2.inRange(hsv, (35, 100, 105), (95, 255, 255))
+        _, _, components, _ = cv2.connectedComponentsWithStats(mask)
+        candidates = []
+        for x, y, width, height, area in components[1:]:
+            if not (width >= 100 and 3 <= width / height <= 12
+                    and area >= width * height * .65):
+                continue
+            label = _button_label(frame[y:y + height, x:x + width])
+            if label is not None and any(_score(label, known) >= .48
+                                         for known in self._classic_labels if known is not None):
+                candidates.append(dict(region, x=region["x"] + int(x), y=region["y"] + int(y),
+                                       width=int(width), height=int(height)))
+        return candidates[0] if len(candidates) == 1 else None
 
     def _button_text(self, grabber, reader) -> str:
         """What the bet button says right now (its own label is the proof)."""
@@ -253,6 +319,8 @@ class Engine(QThread):
         that is still waiting for its round: the button shows a cancel action
         only while a bet is queued.
         """
+        if self.mode == "classic" and self.store.get("edge_window"):
+            return "open" if self._classic_button_region(grabber) else None
         text = self._button_text(grabber, reader)
         if not text:
             return None
@@ -268,13 +336,24 @@ class Engine(QThread):
         if not bool(self.store.get("live_bets", True)):
             self.message.emit("ارسال کلیک خاموش است")
             return False
-        point = (self.store.get("classic_bet_point") if self.mode == "classic"
-                 else (self.store.get("bet_points", {}) or {}).get(color))
-        if not point:
-            self.message.emit("محل دکمه تنظیم نشده")
-            return False
         try:
-            x, y = to_absolute(point, grabber.monitors(), int(self.store.get("bet_point_monitor", 1)))
+            monitor = int(self.store.get("bet_point_monitor", 1))
+            if self.mode == "classic" and self.store.get("edge_window"):
+                region = self._classic_button_region(grabber) if focus_game_window() else None
+                if not region:
+                    self._waiting("waiting_bet_button", "منتظر نمایش دکمهٔ فعال Bet")
+                    return False
+                point = (region["x"] + region["width"] // 2, region["y"] + region["height"] // 2)
+                monitor = region["monitor"]
+            else:
+                point = (self.store.get("classic_bet_point") if self.mode == "classic"
+                         else (self.store.get("bet_points", {}) or {}).get(color))
+                if not point:
+                    self._say("محل دکمه تنظیم نشده")
+                    return False
+            if self._stop:
+                return False
+            x, y = to_absolute(point, grabber.monitors(), monitor)
             click_point(x, y, bool(self.store.get("click_restore_cursor", True)))
             return True
         except Exception as exc:
@@ -326,7 +405,7 @@ class Engine(QThread):
             self.message.emit(message)
 
     @staticmethod
-    def _box_text(grabber, reader, region, left_only=False) -> str:
+    def _box_text(grabber, reader, region, left_only=False, matches=None) -> str:
         """OCR of one monitor-relative region, enlarged like the site fields."""
         if not region:
             return ''
@@ -336,6 +415,14 @@ class Engine(QThread):
         if left_only:
             width = int(image.shape[1] * .45) or image.shape[1]
             image = image[:, :width]
+        read_line = getattr(reader, 'read_line', None)
+        if matches is not None and callable(read_line):
+            # The currency icon sits before the amount and can merge with its digits.
+            numeric = image[:, 15:] if not left_only and image.shape[1] > 45 else image
+            quick = cv2.resize(numeric, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+            text = read_line(quick)
+            if matches(text):
+                return text
         enlarged = cv2.resize(image, None, fx=6, fy=6, interpolation=cv2.INTER_CUBIC)
         return reader.read(enlarged)[0]
 
@@ -357,31 +444,68 @@ class Engine(QThread):
         boxes_of = getattr(reader, 'read_boxes', None)
         if not callable(grab) or not callable(boxes_of):
             return None
+        monitors = getattr(grabber, 'monitors', None)
+        if callable(monitors):
+            box = monitor_local(box, monitors())
         frame = grab(box)
         if not isinstance(frame, np.ndarray) or not frame.size:
             return None
         height, width = frame.shape[:2]
-        top = int(height * FIELD_LABEL_TOP)
-        band = frame[top:, :int(width * FIELD_LABEL_WIDTH)]
-        if not band.size:
-            return None
-        # The labels are big enough at 1:1; enlarging this band only costs time.
-        scale = 1
         words = ('amount',) if key == 'amount' else ('auto', 'cash')
-        for text, (bx, by, _bw, bh) in boxes_of(band):
-            clean = ' '.join(str(text).lower().split())
-            if not all(word in clean for word in words):
-                continue
-            left = bx / scale
-            bottom = top + (by + bh) / scale
-            point = (int(box['x'] + left + 40),
-                     int(box['y'] + bottom + FIELD_LABEL_GAP))
-            region = {'monitor': box['monitor'],
-                      'x': int(box['x'] + left - 10),
-                      'y': int(box['y'] + bottom + FIELD_LABEL_GAP - 12),
-                      'width': FIELD_READBACK[0], 'height': FIELD_READBACK[1]}
-            return point, region
-        return None
+        right = int(width * FIELD_LABEL_WIDTH)
+        top = int(height * FIELD_LABEL_TOP)
+        band = frame[top:, :right]
+        cached = self._field_labels.get(key)
+        position = None
+        if cached is not None:
+            label, previous_x = cached
+            left = max(0, previous_x - 20)
+            right = min(right, previous_x + label.shape[1] + 20)
+            search = band[:, left:right]
+            if all(a >= b for a, b in zip(search.shape[:2], label.shape)):
+                search = cv2.cvtColor(search, cv2.COLOR_BGR2GRAY)
+                scores = cv2.matchTemplate(search, label, cv2.TM_CCOEFF_NORMED)
+                _, score, _, (x, y) = cv2.minMaxLoc(scores)
+                if score >= .95:
+                    position = (left + x, y + label.shape[0])
+        if position is None:
+            setting = 'amount_region' if key == 'amount' else 'auto_cashout_region'
+            calibrated = self.store.get(f'mode_regions.{self.mode}.{setting}')
+            searches = [(0, band.shape[1], 1)]
+            if calibrated and calibrated.get('monitor', 1) == box['monitor']:
+                x = int(calibrated['x']) - box['x']
+                searches.insert(0, (max(0, x - 45), min(band.shape[1], x + 120), 2))
+            for start, end, scale in searches:
+                search = band[:, start:end]
+                if not search.size:
+                    continue
+                if scale > 1:
+                    search = cv2.resize(search, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+                for text, (left, by, bw, bh) in boxes_of(search):
+                    clean = ' '.join(str(text).lower().split())
+                    if not all(word in clean for word in words):
+                        continue
+                    x = start + int(left / scale)
+                    y = int(by / scale)
+                    end_x = start + int((left + bw) / scale)
+                    end_y = int((by + bh) / scale)
+                    crop = band[y:end_y, x:end_x]
+                    if crop.size:
+                        label = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+                        if label.std() > 5:
+                            self._field_labels[key] = (label, x)
+                    position = (x, end_y)
+                    break
+                if position is not None:
+                    break
+        if position is None:
+            return None
+        x, bottom = position
+        y = box['y'] + top + bottom + FIELD_LABEL_GAP
+        point = (box['x'] + x + 40, y)
+        region = {'monitor': box['monitor'], 'x': box['x'] + x - 10, 'y': y - 12,
+                  'width': FIELD_READBACK[0], 'height': FIELD_READBACK[1]}
+        return point, region
 
     def _set_cashout(self, target, grabber, reader):
         """Auto cash out for this mode; the field moves between game tabs."""
@@ -394,38 +518,48 @@ class Engine(QThread):
             region = (self.store.get(f"mode_regions.{self.mode}.auto_cashout_region")
                       or self.store.get("classic_auto_cashout_region"))
             if not region:
+                self._record('cashout_region_missing')
                 return False
             point = (region['x'] + region['width'] // 3,
                      region['y'] + region['height'] // 2)
-        return self._type_cashout(target, grabber, reader, point, region)
+        return self._type_cashout(target, grabber, reader, point, region, dynamic=bool(anchor))
 
-    def _type_cashout(self, target, grabber, reader, point, region):
+    def _type_cashout(self, target, grabber, reader, point, region, dynamic=False):
         """Type the target and read it back; one unreadable pass is retried."""
-        x, y = to_absolute(point, grabber.monitors(), int(region.get('monitor', 1)))
         verified = False
-        for _attempt in range(2):
+        for attempt in range(2):
             if self._stop:
                 return False
+            if attempt and dynamic:
+                located = self._field_anchor(grabber, reader, 'cashout')
+                if located is None:
+                    break
+                point, region = located
+            x, y = to_absolute(point, grabber.monitors(), int(region.get('monitor', 1)))
             set_numeric_value(x, y, target)
             for _read in range(3):
-                value = self._read_cashout(grabber, reader, region)
-                if value is not None and abs(value - target) < .011:
+                value = self._read_cashout(grabber, reader, region, target)
+                if value is not None and abs(value - target) < .005:
                     verified = True
                     break
                 time.sleep(.15)
             if verified:
                 break
-        self._record('auto_cashout_setting', target=target, readback=None, verified=verified)
+        self._record('auto_cashout_setting', target=target, readback=value, verified=verified)
         return verified
 
     @classmethod
-    def _read_cashout(cls, grabber, reader, region):
+    def _read_cashout(cls, grabber, reader, region, target):
         """Read the Auto cash out field back from the page.
 
         OCR misses the small value when the whole wide field is cropped; the
         value sits at its left edge, so only that part is enlarged.
         """
-        text = cls._box_text(grabber, reader, region, left_only=True)
+        def matches(text):
+            value = parse_result_multiplier(text)
+            return value is not None and abs(value - target) < .005
+
+        text = cls._box_text(grabber, reader, region, left_only=True, matches=matches)
         return parse_result_multiplier(text)
 
     def _read_region_text(self, key, grabber, reader):
@@ -472,18 +606,19 @@ class Engine(QThread):
             return 'loss'
         return None
 
-    def _amount_field_text(self, grabber, reader, region=None) -> str:
+    def _amount_field_text(self, grabber, reader, region=None, expected=None) -> str:
         """The stake input as OCR sees it (enlarged like the cash-out field)."""
         return self._box_text(
             grabber, reader,
-            region or self.store.get(f'mode_regions.{self.mode}.amount_region'))
+            region or self.store.get(f'mode_regions.{self.mode}.amount_region'),
+            matches=(None if expected is None else lambda text: amount_matches(text, expected)))
 
     def _read_amount(self, grabber, reader, region=None):
         """Strict read of the field: one number only (used for the base stake)."""
         return parse_amount(self._amount_field_text(grabber, reader, region))
 
     def _amount_is_set(self, grabber, reader, amount, region=None) -> bool:
-        return amount_matches(self._amount_field_text(grabber, reader, region), amount)
+        return amount_matches(self._amount_field_text(grabber, reader, region, amount), amount)
 
     def _start_stakes(self, grabber, reader):
         anchor = self._field_anchor(grabber, reader, 'amount')
@@ -526,11 +661,11 @@ class Engine(QThread):
                 return False
             point = (region['x'] + region['width'] // 3,
                      region['y'] + region['height'] // 2)
-        if self._amount_is_set(grabber, reader, amount, region):
+        if self._verified_amount in (None, amount) and self._amount_is_set(grabber, reader, amount, region):
+            self._verified_amount = amount
             return True
         if self._stop:
             return False
-        x, y = to_absolute(point, grabber.monitors(), int(region.get('monitor', 1)))
         # The tiny stake field is read back badly now and then; a doubled stake
         # must not be abandoned (or bet unverified) because of one miss, so the
         # typing/read-back cycle is repeated before the value is rejected.
@@ -539,9 +674,15 @@ class Engine(QThread):
         for attempt in range(3):
             if self._stop:
                 return False
+            if attempt and anchor:
+                located = self._field_anchor(grabber, reader, 'amount')
+                if located is None:
+                    break
+                point, region = located
+            x, y = to_absolute(point, grabber.monitors(), int(region.get('monitor', 1)))
             set_numeric_value(x, y, amount)
             for _read in range(4):
-                readback = self._amount_field_text(grabber, reader, region)
+                readback = self._amount_field_text(grabber, reader, region, amount)
                 if amount_matches(readback, amount):
                     verified = True
                     break
@@ -553,6 +694,7 @@ class Engine(QThread):
             time.sleep(.4)
         self._record('stake_setting', amount=str(amount), verified=verified,
                      readback=readback.strip()[:60])
+        self._verified_amount = amount if verified else None
         return verified
 
     def _stage_entry(self, decision, amount, grabber, reader) -> None:
@@ -563,18 +705,9 @@ class Engine(QThread):
         """
         # Both modes set the site's auto cash out the same way before betting.
         if self._cashout_for != decision.target and self._enabled('cashout'):
-            region = (self.store.get(f'mode_regions.{self.mode}.auto_cashout_region')
-                      or (self.store.get('classic_auto_cashout_region')
-                          if self.mode == 'classic' else None))
-            if region is None and self._field_anchor(grabber, reader, 'cashout') is None:
-                # Typing a target into an uncalibrated rectangle is how a stake
-                # would land in the wrong field; skip the step and say so.
-                self._record('cashout_region_missing')
-                self.message.emit('ناحیهٔ Auto cash out برای این حالت تنظیم نشده؛ بدون کش‌اوت ادامه می‌دهم')
-            elif not self._set_cashout(decision.target, grabber, reader):
+            if not self._set_cashout(decision.target, grabber, reader):
                 raise ValueError('ثبت ضریب Auto cash out تأیید نشد')
-            else:
-                self._cashout_for = decision.target
+            self._cashout_for = decision.target
         if not self._set_amount(amount, grabber, reader):
             raise ValueError('ثبت مبلغ شرط تأیید نشد')
 
@@ -585,7 +718,8 @@ class Engine(QThread):
             self._run_batch()
         except Exception as exc:
             self._exit_reason = f'error: {exc}'
-            self.message.emit(f"اجرا متوقف شد: {exc}")
+            self.message.emit(f"فیکس صفحه ناموفق بود. {exc}" if self.fix_only
+                              else f"اجرا متوقف شد: {exc}")
             # The message alone cannot say where a bare error came from.
             self._record("error", error=str(exc),
                          trace=traceback.format_exc()[-700:])
@@ -594,8 +728,48 @@ class Engine(QThread):
             self._exit_reason = self._exit_reason or 'unknown'
             self._record('engine_exit', reason=self._exit_reason)
 
+    def _fix_screen(self, grabber, reader):
+        self.message.emit('در حال فیکس صفحهٔ باز Edge')
+        window = capture_game_window()
+        if not window:
+            raise ValueError('پنجرهٔ Nanogames در Edge پیدا نشد')
+        monitors = grabber.monitors()
+        x = window['x'] + window['width'] // 2
+        y = window['y'] + window['height'] // 2
+        monitor = next((i for i, bounds in enumerate(monitors[1:], 1)
+                        if bounds['left'] <= x < bounds['left'] + bounds['width']
+                        and bounds['top'] <= y < bounds['top'] + bounds['height']), 1)
+        window['monitor'] = monitor
+        local = monitor_local(window, monitors)
+        for attempt in range(3):
+            if self._stop:
+                return False
+            try:
+                fields, values = detect_layout(grabber.grab(local), local, reader,
+                                               self.mode, self._enabled('cashout'))
+            except ValueError as exc:
+                if attempt == 2:
+                    self._record('screen_fix_failed', error=str(exc))
+                    raise
+                if isinstance(exc, HistoryNotVisible) and focus_game_window():
+                    scroll_up(x, y)
+                time.sleep(.35)
+                continue
+            if self._stop:
+                return False
+            if capture_game_window() != {key: value for key, value in window.items() if key != 'monitor'}:
+                raise ValueError('پنجره هنگام فیکس صفحه جابه‌جا شد')
+            self.store.save_calibration(dict(fields, edge_window=window, screen_result_auto=True))
+            self._record('screen_fixed', samples=values, regions=fields)
+            self.history_seen.emit([(value, classify(value, *self._thresholds())) for value in values])
+            self.screen_fixed.emit(f'صفحه فیکس شد · {len(values)} نمونهٔ تاریخچه خوانده شد')
+            return True
+        return False
+
     def _run_batch(self):
-        self._place_game_window()
+        if not self.auto_fix:
+            self._place_game_window()
+        auto_cashout = self._enabled('cashout')
         self.message.emit('آماده‌سازی پنجرهٔ Nanogames در Edge')
         if not focus_game_window():
             self._exit_reason = 'game_window_not_foreground'
@@ -605,6 +779,12 @@ class Engine(QThread):
         observe_count = max(1, int(self.store.get('observe_count', 10) or 10))
         play_count = max(1, int(self.store.get('play_count', 6) or 6))
         grabber, reader, batch = Grabber(), Reader(), Batch(observe_count, play_count)
+        if self.auto_fix and not self._fix_screen(grabber, reader):
+            return
+        if self.fix_only:
+            self._exit_reason = 'screen_fixed'
+            return
+        classic_button = self.mode == "classic" and bool(self.store.get("edge_window"))
         stakes = self._start_stakes(grabber, reader)
         cumulative_profit = Decimal('0')
         active = False
@@ -648,22 +828,25 @@ class Engine(QThread):
                     # wallet at the start of the round); a cash-out credit, on the
                     # other hand, is final the moment the wallet shows it, so a
                     # round that flies for minutes does not park the session.
-                    result_img = self._result_image(grabber)
-                    if result_img is None or not getattr(result_img, 'size', 0):
-                        result_img = np.zeros((1, 1, 3), 'uint8')
-                    result_text, _ = reader.read(result_img, single_line=True)
-                    round_over = text_state(result_text) == 'bang'
+                    value, state, _ = self._chart_result(grabber, reader)
+                    round_over = state == 'bang'
+                    if self.store.get('screen_result_auto'):
+                        self.reading.emit(float(value or 0), state or 'searching')
                     outcome = self._settled_outcome(
                         baseline, balance, stake_now, active_target)
                     if outcome == 'win' or round_over:
                         confirmed = outcome
                 if (confirmed is None and round_over and baseline is not None
                         and abs(balance - baseline) > BALANCE_EPS):
-                    # A delta that is neither the stake nor the payout is a
-                    # misread; keep the stake and carry on with the run.
+                    # The wallet changed but did not prove a win or loss.
+                    # Never repeat the final doubled stake after that round.
+                    if stakes.at_limit:
+                        stakes.reset()
+                        self._say(f'نتیجهٔ این دست خوانده نشد؛ بازگشت به مبلغ پایه {stakes.amount}')
+                    else:
+                        self._say('نتیجهٔ این دست خوانده نشد؛ با همین مبلغ ادامه می‌دهم')
                     self._record('round_unknown', cycle=cycle,
-                                 delta=round(balance - baseline, 8))
-                    self._say('نتیجهٔ این دست خوانده نشد؛ با همین مبلغ ادامه می‌دهم')
+                                 delta=round(balance - baseline, 8), next_stake=str(stakes.amount))
                     baseline = balance
                     active = False
                     entry_staged = False
@@ -708,7 +891,7 @@ class Engine(QThread):
                 else:
                     candidate, stable = pairs, 1
                 if pairs and stable >= 2:
-                    fresh = batch.observe(pairs)
+                    fresh = batch.observe(pairs, resync_on_gap=bool(self.store.get('history_scan_region')))
                     if fresh:
                         self.history_seen.emit(list(batch.samples if not batch.plan else pairs))
                         for value, color in fresh:
@@ -731,23 +914,15 @@ class Engine(QThread):
                 self._pending_entry = None
                 self._record('outcome_confirmed', cycle=cycle, number=batch.completed,
                              outcome=confirmed,
-                             next_stake=str(next_amount), losses=stakes.losses)
+                             next_stake=str(next_amount), losses=stakes.losses,
+                             next_cashout=stakes.cashout_target if auto_cashout else None)
                 # پیگیری سود/زیان تجمعی برای حدضرر و حد سود.
                 if confirmed == 'win':
                     cumulative_profit += bet_stake * (Decimal(str(active_target or 0)) - Decimal(1))
                 else:
                     cumulative_profit -= bet_stake
-                # Set/read back the next amount before any further entry. A
-                # stake that could not be read back must not end the session:
-                # the entry stage below retypes it before its click.
-                staged = self._set_amount(next_amount, grabber, reader)
-                if staged:
-                    self.message.emit(
-                        f"{'برد' if confirmed == 'win' else 'باخت'} تأیید شد؛ مبلغ بعدی {next_amount}")
-                else:
-                    self._record('stake_unconfirmed', amount=str(next_amount))
-                    self.message.emit(
-                        f'مبلغ بعدی {next_amount} تأیید نشد؛ قبل از کلیک دوباره ثبت می‌شود')
+                self.message.emit(
+                    f"{'برد' if confirmed == 'win' else 'باخت'} تأیید شد؛ آماده‌سازی مبلغ {next_amount}")
                 confirmed = None
                 stop_loss = float(self.store.get('stop_loss', 0) or 0)
                 take_profit = float(self.store.get('take_profit', 0) or 0)
@@ -761,17 +936,13 @@ class Engine(QThread):
                     self._record('take_profit', cumulative=str(cumulative_profit))
                     self.message.emit(f'حد سود رسید (سود/زیان: {cumulative_profit}); اجرا متوقف شد')
                     return
-                # Only a stake that was written and read back leaves the next
-                # entry's inputs ready; otherwise the stage below rewrites it.
-                entry_staged = staged
+                entry_staged = False
                 if batch.done:
                     self._record('batch_finished', cycle=cycle, rounds_observed=play_count)
                     batch.restart()
                     candidate, stable = None, 0
                     self._chart_image = None
                     cycle += 1
-                    entry_staged = False
-                    self._cashout_for = None
                     last_progress = -1
                     self.message.emit(f'چرخه {cycle} — جمع‌آوری {observe_count} نتیجهٔ تازه')
                     continue
@@ -780,13 +951,18 @@ class Engine(QThread):
                 time.sleep(.1)
                 continue
 
-            if not active and batch.next:
+            decision = batch.next
+            if decision:
+                if auto_cashout:
+                    decision = replace(decision, target=stakes.cashout_target)
                 if not entry_staged:
                     # Slow input/OCR work happens while the prediction is still
                     # being computed, never between its arrival and the click.
                     try:
-                        self._stage_entry(batch.next, stakes.amount, grabber, reader)
-                    except ValueError as exc:
+                        if classic_button and not focus_game_window():
+                            raise ValueError('پنجرهٔ Nanogames برای ثبت مبلغ و کش‌اوت در پیش‌زمینه نیست')
+                        self._stage_entry(decision, stakes.amount, grabber, reader)
+                    except (ValueError, OSError) as exc:
                         staging_failures += 1
                         self._record('staging_failed', attempt=staging_failures,
                                      amount=str(stakes.amount), error=str(exc))
@@ -814,18 +990,20 @@ class Engine(QThread):
                     continue
                 if forecast:
                     # Answer arrived: place the bet for the next round now instead
-                    # of waiting for the slow end-of-round screen. Colour and
-                    # target stay those of this cycle's rule; the prediction only
-                    # decides the moment.
-                    decision = batch.next
+                    # of waiting for the slow end-of-round screen.
                     ready_at = self.forecaster.ready_at(values)
                     self.message.emit('پیش‌بینی: ' + ' · '.join(f'{value:.2f}×' for value in forecast))
                     self.decision.emit(decision.title, decision.color, decision.target)
                     # Read before the click: the stake leaves the wallet with the bet.
                     baseline = self._balance_before_bet(grabber, reader)
                     if not self._click(decision.color, grabber):
+                        if classic_button and not self._stop:
+                            time.sleep(.25)
+                            continue
+                        if self._stop:
+                            break
                         self._exit_reason = 'click_refused'
-                        break
+                        return
                     active = True
                     active_target = decision.target
                     settle_candidate, settle_stable, confirmed = None, 0, None
@@ -848,60 +1026,55 @@ class Engine(QThread):
                         f'چرخه {cycle} — کلیک پیش‌بینی برای دست {batch.completed + 1} از {play_count}؛ مبلغ {stakes.amount}')
                     continue
 
-            img = self._result_image(grabber)
-            text, _ = reader.read(img, single_line=True)
-            value = parse_result_multiplier(text)
-            state = text_state(text)
-            if state is None and isinstance(img, np.ndarray) and img.size:
-                state = self._match_state(img)
-            if state is None and value is not None:
-                state = 'run'
-            if state:
-                self.reading.emit(float(value or 0), state)
+            button_open = classic_button and decision and self._classic_button_region(grabber)
+            state, value, text = None, None, ''
+            if not button_open:
+                value, state, text = self._chart_result(grabber, reader)
+                if state:
+                    self.reading.emit(float(value or 0), state)
+                elif self.store.get('screen_result_auto'):
+                    self.reading.emit(0, 'searching')
             if not batch.next:
                 self._waiting('collecting_history', f'جمع‌آوری تاریخچه: {len(batch.samples)} از {observe_count}',
                               samples=len(batch.samples))
-            elif state != 'bang':
+            elif classic_button and not button_open:
+                self._waiting("waiting_bet_button", "منتظر نمایش دکمهٔ فعال Bet")
+            elif not classic_button and state != 'bang':
                 pending = self.forecaster.enabled and not self.forecaster.result(
                     [value for value, _ in batch.samples])
                 reason = 'waiting_forecast' if pending else 'waiting_end'
                 note = ('۱۰ نتیجه آماده؛ منتظر پیش‌بینی Ollama' if pending
                         else '۱۰ نتیجه آماده؛ منتظر تشخیص پایان دور')
                 self._waiting(reason, note, state=state, result_text=text)
-            if batch.next and state == 'bang' and value is not None and not entry_prepared:
-                decision = batch.next
-                # Latch the decided entry: the end screen can pass while the
-                # cash-out, stake and counter work below runs.
+            entry_open = button_open if classic_button else state == 'bang' and value is not None
+            if decision and entry_open and not entry_prepared:
                 self._pending_entry = decision
-                try:
-                    self._stage_entry(decision, stakes.amount, grabber, reader)
-                except ValueError as exc:
-                    self._pending_entry = None
-                    staging_failures += 1
-                    self._record('staging_failed', attempt=staging_failures,
-                                 amount=str(stakes.amount), error=str(exc))
-                    if staging_failures >= STAGING_ATTEMPTS:
-                        self._exit_reason = f'staging_failed: {exc}'
-                        raise
-                    self._say(f'{exc}؛ تلاش دوباره {staging_failures + 1} از {STAGING_ATTEMPTS}')
-                    time.sleep(.6)
-                    continue
-                staging_failures = 0
                 baseline = self._balance_before_bet(grabber, reader)
                 if baseline is None:
+                    if classic_button:
+                        self._pending_entry = None
+                        self._waiting("balance_unavailable", "منتظر خواندن موجودی کیف پول پیش از کلیک")
+                        time.sleep(.25)
+                        continue
                     # The balance confirms the outcome only; one bad read must
                     # not drop an entry that was already decided.
                     self._record('balance_unavailable')
                     self.message.emit('موجودی کیف پول خوانده نشد؛ نتیجه با اولین خواندن معتبر تأیید می‌شود')
                 entry_prepared = True
-                continue  # Recheck the end screen after input/OCR work.
+                if not classic_button:
+                    continue
 
             if entry_prepared and self._pending_entry is not None:
                 decision = self._pending_entry
                 self.decision.emit(decision.title, decision.color, decision.target)
                 if not self._click(decision.color, grabber):
+                    if classic_button and not self._stop:
+                        time.sleep(.25)
+                        continue
+                    if self._stop:
+                        break
                     self._exit_reason = 'click_refused'
-                    break
+                    return
                 self._pending_entry = None
                 active = True
                 active_target = decision.target

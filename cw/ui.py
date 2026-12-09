@@ -27,7 +27,7 @@ from .ocr import Reader, parse_multiplier
 from .picker import RegionPicker
 from .rules import RULES
 from .settings import ROOT, Store
-from .window import capture_game_window
+from .window import capture_game_window, place_game_window
 
 CAL_DIR = ROOT / "calibration"
 SAMPLES = CAL_DIR / "samples.json"
@@ -39,7 +39,8 @@ BET_BUTTON_NAME = "دکمهٔ Bet"
 AMOUNT_NAME = "فیلد مبلغ شرط"
 HISTORY_NAME = "نمودار ۶ ضریب آخر"
 COLORS_NAME = "نمودار رنگ‌ها"
-STATE_TEXT = {"run": "در حال اجرا", "bang": "BANG", "won": "YOU WON"}
+STATE_TEXT = {"run": "در حال اجرا", "bang": "BANG", "won": "YOU WON",
+              "searching": "منتظر نمایش ضریب"}
 COLOR_DOT = {"red": theme.RED, "green": theme.GREEN, "yellow": theme.YELLOW}
 COLOR_FA = {"red": "قرمز", "green": "سبز", "yellow": "زرد"}
 
@@ -220,6 +221,9 @@ class MainWindow(QWidget):
         self._build()
         self._load_rules()
         self._load_samples()
+        saved = self.store.get("edge_window")
+        if saved and not place_game_window(saved):
+            self.message.setText("پنجرهٔ Nanogames در جای ذخیره‌شده قرار نگرفت")
 
     # ── ساخت پنجره ───────────────────────────────────────────────────────
     def _fit_to_screen(self) -> None:
@@ -268,6 +272,10 @@ class MainWindow(QWidget):
         head.addLayout(titles, 1)
         outer_layout.addLayout(head)
 
+        self.auto_fix_button = GlassButton("فیکس صفحه خودکار")
+        self.auto_fix_button.setCursor(Qt.PointingHandCursor)
+        self.auto_fix_button.clicked.connect(self.fix_screen)
+        outer_layout.addWidget(self.auto_fix_button)
         outer_layout.addWidget(self._rules_card())
         outer_layout.addWidget(self._calibration_card())
         outer_layout.addWidget(self._settings_card())
@@ -575,6 +583,8 @@ class MainWindow(QWidget):
         }
         region = monitor_local(region, self.grabber.monitors())
         self.store.set(key, region)
+        if key == 'history_region':
+            self.store.set('history_scan_region', None)
         if key == 'bet_button_region':
             self.store.set(f'mode_regions.{self.mode}.bet_button_region', region)
         self.store.save()
@@ -737,29 +747,48 @@ class MainWindow(QWidget):
         else:
             self._start_run()
 
-    def _start_run(self) -> None:
-        self.engine = Engine(self.store, self.mode)
+    def fix_screen(self) -> None:
+        if self.engine is None and self.picker is None:
+            self._start_run(fix_only=True)
+
+    def _screen_fixed(self, message) -> None:
+        self._load_samples()
+        self.message.setText(message)
+
+    def _start_run(self, *, fix_only=False) -> None:
+        if self.picker is not None:
+            return
+        self.engine = Engine(self.store, self.mode, auto_fix=True, fix_only=fix_only)
         self.engine.reading.connect(self._on_reading)
         self.engine.round_result.connect(self._on_result)
         self.engine.decision.connect(self._on_decision)
         self.engine.message.connect(self._on_message)
         self.engine.history_seen.connect(self._on_history)
+        self.engine.screen_fixed.connect(self._screen_fixed)
         self.engine.finished.connect(self._engine_finished)
+        self.auto_fix_button.setEnabled(False)
+        if fix_only:
+            self.auto_fix_button.setText("در حال فیکس صفحه…")
+        self.start.setEnabled(not fix_only)
+        if not fix_only:
+            self.start.setText("STOP")
+            self.start.set_running(True)
+        self.state.setText("فیکس صفحه" if fix_only else "در حال آماده‌سازی")
+        self.message.setText("در حال پیدا کردن بخش‌های بازی در Edge")
         self.engine.start()
-        self.start.setText("STOP")
-        self.start.set_running(True)
-        self.state.setText("در حال پایش")
-        self.message.setText("پایش شروع شد")
 
     def _engine_finished(self) -> None:
         if self.sender() is not self.engine:
             return
+        fixed_only = self.engine.fix_only
         self.engine.deleteLater()
         self.engine = None
         self.start.setText("START")
         self.start.setEnabled(True)
         self.start.set_running(False)
-        self.state.setText("پایان اجرا")
+        self.auto_fix_button.setEnabled(True)
+        self.auto_fix_button.setText("فیکس صفحه خودکار")
+        self.state.setText("آماده" if fixed_only else "پایان اجرا")
 
     def _stop_run(self) -> None:
         if self.engine is not None:
@@ -786,6 +815,8 @@ class MainWindow(QWidget):
         self.state.setText(STATE_TEXT.get(state, state))
         if value:
             self.multiplier.setText(f"{value:.2f}×")
+        elif state in ("searching", "bang", "won"):
+            self.multiplier.setText("—")
 
     def _on_history(self, pairs) -> None:
         if not pairs:

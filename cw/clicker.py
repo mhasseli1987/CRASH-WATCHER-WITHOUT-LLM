@@ -85,6 +85,17 @@ def click_point(x: int, y: int, restore: bool = True, gap: float = 0.03) -> None
         user32.SetCursorPos(old.x, old.y)
 
 
+def scroll_up(x: int, y: int) -> None:
+    old = POINT()
+    if not user32.GetCursorPos(ctypes.byref(old)) or not user32.SetCursorPos(x, y):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        user32.mouse_event(0x0800, 0, 0, 120 * 18, 0)
+        time.sleep(.05)
+    finally:
+        user32.SetCursorPos(old.x, old.y)
+
+
 def _tap(vk: int, gap: float = .03) -> None:
     user32.keybd_event(vk, 0, 0, 0)
     time.sleep(gap)

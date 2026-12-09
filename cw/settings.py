@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from copy import deepcopy
 from pathlib import Path
 
@@ -102,6 +104,26 @@ class Store:
             )
         except Exception:
             pass
+
+    def save_calibration(self, regions: dict) -> None:
+        """Publish the new screen calibration together, after a successful scan."""
+        previous = self.data
+        self.data = deepcopy(previous)
+        name = None
+        try:
+            for key, value in regions.items():
+                self.set(key, value)
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=self.path.parent,
+                                             delete=False) as stream:
+                name = stream.name
+                json.dump(self.data, stream, ensure_ascii=False, indent=2)
+            os.replace(name, self.path)
+        except Exception:
+            self.data = previous
+            raise
+        finally:
+            if name is not None:
+                Path(name).unlink(missing_ok=True)
 
     def get(self, dotted: str, default=None):
         node = self.data
