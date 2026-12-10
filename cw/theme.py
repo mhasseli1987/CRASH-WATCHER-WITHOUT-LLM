@@ -1,14 +1,14 @@
-"""رنگ‌ها و استایل: زرشکی + مشکی، نوشتهٔ سفیدِ پررنگ."""
+"""پوستهٔ تیرهٔ گرم با کنتراست خوانا و تأکید مسی ملایم."""
 
-MAROON = "#8C1024"
-MAROON_DEEP = "#4A0710"
-MAROON_SOFT = "#B7253F"
-MAROON_LINE = "#5F0C1A"
-BLACK = "#080506"
-BLACK_CARD = "#120A0C"
-BLACK_ROW = "#190D11"
-WHITE = "#FFFFFF"
-MUTED = "#E7D6DA"
+MAROON = "#8B5037"
+MAROON_DEEP = "#3B251C"
+MAROON_SOFT = "#C07B58"
+MAROON_LINE = "#62412F"
+BLACK = "#100C09"
+BLACK_CARD = "#1B1410"
+BLACK_ROW = "#261B15"
+WHITE = "#FFF4E8"
+MUTED = "#D8C3B1"
 
 GREEN = "#31C46F"
 RED = "#E8455F"
@@ -17,7 +17,7 @@ YELLOW = "#F2C14E"
 QSS = f"""
 QWidget {{
     font-family: "Segoe UI", "Tahoma";
-    font-weight: bold;
+    font-weight: 600;
     color: {WHITE};
 }}
 #root {{ background: {BLACK}; }}
@@ -28,30 +28,30 @@ QWidget {{
     border: 1px solid {MAROON_LINE};
     border-radius: 14px;
 }}
-#cardTitle {{ color: {MUTED}; font-size: 12px; }}
-#cardHint {{ color: {MUTED}; font-size: 10px; }}
+#cardTitle {{ color: {WHITE}; font-size: 13px; font-weight: 700; }}
+#cardHint {{ color: {MUTED}; font-size: 11px; }}
 
-#modeTitle {{ font-size: 22px; color: {WHITE}; }}
-#modeHint {{ color: {MUTED}; font-size: 10px; }}
+#modeTitle {{ font-size: 24px; color: {WHITE}; font-weight: 700; }}
+#modeHint {{ color: {MUTED}; font-size: 11px; }}
 
-#ruleName {{ font-size: 13px; color: {WHITE}; }}
-#ruleHint {{ color: {MUTED}; font-size: 10px; }}
-#rowIndex {{ color: {MAROON_SOFT}; font-size: 11px; }}
+#ruleName {{ font-size: 14px; color: {WHITE}; font-weight: 700; }}
+#ruleHint {{ color: {MUTED}; font-size: 11px; }}
+#rowIndex {{ color: {MAROON_SOFT}; font-size: 12px; font-weight: 700; }}
 
 #calSlot {{
     background: {BLACK_ROW};
     border: 1px solid {MAROON_LINE};
     border-radius: 12px;
 }}
-#calName {{ font-size: 11px; color: {WHITE}; }}
+#calName {{ font-size: 12px; color: {WHITE}; font-weight: 700; }}
 #calTick {{ font-size: 17px; color: #6B4A52; }}
 #calTick[done="true"] {{ color: {GREEN}; }}
-#calValue {{ color: {MUTED}; font-size: 10px; }}
+#calValue {{ color: {MUTED}; font-size: 11px; }}
 #calButton {{
     background: transparent;
     border: 1px solid {MAROON_LINE};
     border-radius: 8px;
-    font-size: 10px;
+    font-size: 11px;
     padding: 4px 8px;
     color: {MUTED};
 }}
@@ -61,7 +61,7 @@ QWidget {{
     background: {MAROON};
     border: 1px solid {MAROON_SOFT};
     border-radius: 13px;
-    font-size: 18px;
+    font-size: 20px;
     padding: 14px;
     color: {WHITE};
 }}
@@ -78,17 +78,18 @@ QWidget {{
     border-radius: 14px;
 }}
 #multiplier {{ font-size: 36px; color: {WHITE}; }}
-#stateBadge {{ color: {MUTED}; font-size: 11px; }}
-#message {{ color: {MUTED}; font-size: 10px; }}
-#historyLine {{ color: {MUTED}; font-size: 10px; }}
+#stateBadge {{ color: {MUTED}; font-size: 12px; font-weight: 700; }}
+#message {{ color: {MUTED}; font-size: 12px; font-weight: 700; }}
+#historyLine {{ color: {MUTED}; font-size: 11px; font-weight: 700; }}
 
 QScrollArea {{ background: transparent; border: none; }}
 QScrollArea > QWidget > QWidget {{ background: transparent; }}
-QScrollBar:vertical {{ background: transparent; width: 6px; margin: 0px; }}
+QScrollBar:vertical {{ background: transparent; width: 14px; margin: 0px; }}
 QScrollBar::handle:vertical {{
     background: {MAROON_LINE};
-    border-radius: 3px;
-    min-height: 28px;
+    border: 3px solid transparent;
+    border-radius: 7px;
+    min-height: 40px;
 }}
 QScrollBar::handle:vertical:hover {{ background: {MAROON}; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0px; }}

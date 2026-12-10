@@ -23,6 +23,58 @@ def pair(v):
 
 
 class BatchTests(unittest.TestCase):
+    def test_turnbal_history_gates_clicks_and_waits_for_delayed_credit(self):
+        for mismatch in (False, True):
+            with self.subTest(mismatch=mismatch):
+                store = new_store()
+                store.set('history_scan_region', {'width': 100})
+                store.set('observe_count', 6)
+                store.set('play_count', 2)
+                store.set('rules.turnbal.yellow', False)
+                store.set('edge_window', None)
+                store.set('color_forecast.enabled', False)
+                engine = Engine(store, 'turnbal')
+                engine._place_game_window = lambda: None
+                clock, clicks, events = [0.0], [], []
+                seq = [pair(1 + i * .01) for i in range(40)]
+                def index():
+                    return int(clock[0] // 10)
+                engine._read_charts = lambda *_: seq[index():index()+6]
+                stakes = StakeProgression('0.5', max_doublings=4)
+                engine._start_stakes = lambda *_: stakes
+                engine._stage_entry = lambda *_: None
+                engine._button_text = lambda *args: 'bet ' + args[-1]
+                engine._chart_result = lambda *_: (1.3, 'bang', 'Bang')
+                engine._record = lambda event, **data: events.append(event)
+                def balance(*_):
+                    if index() < 2:
+                        return 3.5
+                    if mismatch:
+                        return 2.5
+                    if index() == 2:
+                        return 3.0
+                    return 2.0 if clock[0] < 30.8 else 3.98
+                engine._read_balance = balance
+                def click(*_):
+                    clicks.append((index(), stakes.amount))
+                    if len(clicks) == 3:
+                        engine.stop()
+                    return True
+                engine._click = click
+                def sleep(seconds):
+                    clock[0] += seconds
+                    self.assertLess(clock[0], 38)
+                with patch('cw.engine.Grabber'), patch('cw.engine.Reader'), \
+                     patch('cw.engine.focus_game_window', return_value=True), \
+                     patch('cw.engine.time.monotonic', lambda: clock[0]), \
+                     patch('cw.engine.time.sleep', sleep):
+                    engine._run_batch()
+                if mismatch:
+                    self.assertEqual(clicks, [(1, Decimal('.5'))])
+                    self.assertIn('round_unknown', events)
+                else:
+                    self.assertEqual(clicks, [(1, Decimal('.5')), (2, 1), (3, Decimal('.5'))])
+
     def test_turnbal_caps_the_target_like_classic(self):
         batch = Batch(6, 6)
         batch.observe([pair(1.2 + i * .1) for i in range(6)])
@@ -222,6 +274,13 @@ class BatchTests(unittest.TestCase):
         self.assertIsNone(Engine._settled_outcome(10.0, 10.05, .2, 1.48))
         self.assertIsNone(Engine._settled_outcome(None, 10.0, .2, 1.48))
 
+    def test_turnbal_color_win_does_not_depend_on_multiplier_target(self):
+        # Color bets have their own payout odds; a positive settled balance
+        # delta proves a win even when it differs from the multiplier target.
+        self.assertEqual(Engine._turnbal_settled_outcome(100.0, 115.68, 16), 'win')
+        self.assertEqual(Engine._turnbal_settled_outcome(100.0, 84.0, 16), 'loss')
+        self.assertIsNone(Engine._turnbal_settled_outcome(100.0, 100.07, 8))
+
     def test_missing_wallet_region_returns_none(self):
         engine = Engine(new_store(), 'classic')
         engine.store.set('wallet_region', None)
@@ -299,12 +358,14 @@ class BatchTests(unittest.TestCase):
         """A live grab returns an ndarray; no truthiness test may touch it."""
         clock, clicks, events = [0.0], [], []
         engine = Engine(new_store(), 'turnbal')
+        stakes = StakeProgression('8', max_doublings=4)
+        stakes.settle('loss')
         # سقف هدف (کوچک‌ترین چهارم) نباید این تست را به هدف دیگری ببرد.
         seq = [pair(2.4 + i*.13) for i in range(80)]
-        engine._start_stakes = lambda *_: StakeProgression('8')
+        engine._start_stakes = lambda *_: stakes
         engine._read_charts = lambda *_: seq[int(clock[0]//5):int(clock[0]//5)+6]
         engine._set_amount = lambda *_: True
-        engine._read_balance = lambda *_: 107.2 if clicks else 100.0
+        engine._read_balance = lambda *_: 115.68 if clicks else 100.0
         engine._click = lambda *_: clicks.append(clock[0]) or True
 
         def record(event, **data):
@@ -335,6 +396,8 @@ class BatchTests(unittest.TestCase):
         settled = [data for event, data in events if event == 'outcome_confirmed']
         self.assertEqual(len(settled), 1)
         self.assertEqual(settled[0]['outcome'], 'win')
+        self.assertEqual(settled[0]['next_stake'], '8')
+        self.assertEqual(stakes.amount, Decimal(8))
 
     def test_fourth_loss_resets_the_stake_after_three_doubles(self):
         stakes = StakeProgression('2')
@@ -342,6 +405,20 @@ class BatchTests(unittest.TestCase):
         amounts = [stakes.settle('loss') for _ in range(9)]
         self.assertEqual(amounts, [4, 8, 16, 2, 4, 8, 16, 2, 4])
         self.assertEqual(stakes.settle('win'), Decimal(2))
+
+    def test_turnbal_allows_four_doublings_for_non_yellow(self):
+        stakes = StakeProgression('2', max_doublings=4)
+        amounts = [stakes.settle('loss') for _ in range(5)]
+        self.assertEqual(amounts, [4, 8, 16, 32, 2])
+
+    def test_yellow_next_bet_resets_to_base_without_affecting_other_colors(self):
+        stakes = StakeProgression('2', max_doublings=4)
+        stakes.settle('loss')
+        stakes.settle('loss')
+        self.assertEqual(stakes.prepare_color('green'), Decimal(8))
+        self.assertEqual(stakes.prepare_color('yellow'), Decimal(2))
+        self.assertEqual(stakes.losses, 0)
+        self.assertEqual(stakes.settle('loss'), Decimal(4))
 
     def test_unknown_outcome_does_not_change_stake(self):
         stake = StakeProgression('8')
@@ -366,16 +443,21 @@ class BatchTests(unittest.TestCase):
         batch.observe(seq[5:11])
         self.assertEqual(batch.samples, seq[10:11])
 
-    def test_unexpected_wallet_delta_at_the_limit_resets_without_inventing_an_outcome(self):
+    def test_ambiguous_turnbal_wallet_delta_stops_without_an_extra_click(self):
         clock, clicks, events = [0.0], [], []
         seq = [pair(1 + i*.13) for i in range(100)]
         engine = Engine(new_store(), 'turnbal')
         stakes = StakeProgression('8')
         for _ in range(3):
             stakes.settle('loss')
+        stake_at_click = []
         engine._start_stakes = lambda *_: stakes
         engine._read_charts = lambda *_: seq[int(clock[0]//5):int(clock[0]//5)+6]
-        engine._click = lambda *_: clicks.append(clock[0]) or True
+        def click(*_):
+            clicks.append(clock[0])
+            stake_at_click.append(stakes.amount)
+            return True
+        engine._click = click
         engine._set_amount = lambda *_: True
         # An ambiguous delta cannot prove an outcome, even at the cap.
         engine._read_balance = lambda *_: 100.07 if clicks else 100.0
@@ -406,7 +488,8 @@ class BatchTests(unittest.TestCase):
             engine._run_batch()
         self.assertIn('round_unknown', events)
         self.assertNotIn('outcome_confirmed', events)
-        self.assertEqual(stakes.amount, Decimal(8))
+        self.assertEqual(len(clicks), 1)
+        self.assertEqual(stakes.amount, stake_at_click[0])
 
     def test_bet_the_site_never_took_is_clicked_again(self):
         """A round ended with the wallet untouched: the bet never existed."""
@@ -417,8 +500,8 @@ class BatchTests(unittest.TestCase):
         engine._read_charts = lambda *_: seq[int(clock[0]//5):int(clock[0]//5)+6]
         engine._set_amount = lambda *_: True
         engine._read_balance = lambda *_: 100.0
-        engine.store.set('bet_button_region',
-                         {'monitor': 1, 'x': 423, 'y': 736, 'width': 258, 'height': 40})
+        engine.store.set('bet_points.green', [513, 700])
+        engine.store.set('bet_point_monitor', 1)
 
         def click(color, _):
             clicks.append(clock[0])
@@ -433,14 +516,14 @@ class BatchTests(unittest.TestCase):
             def grab(self, region):
                 if not region:
                     return None
-                if int(region.get('width', 0)) == 258:
-                    return np.zeros((40, 258, 3), dtype=np.uint8)
+                if int(region.get('width', 0)) == 180:
+                    return np.zeros((48, 180, 3), dtype=np.uint8)
                 return np.zeros((70, 260, 3), dtype=np.uint8)
 
         class Reader:
             def read(self, area, **kwargs):
                 # The button crop is enlarged; the result crop is read as is.
-                if area.shape[1] == 516:
+                if area.shape[1] == 360:
                     return 'Bet (Next round)', []
                 return 'Bang @2.00x', []
 

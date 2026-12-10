@@ -16,7 +16,7 @@ from cw.capture import Grabber
 from cw.engine import Engine
 from cw.ocr import Reader
 from cw.rules import Decision
-from cw.screen_calibration import read_history, read_result
+from cw.screen_calibration import color_button_name, read_history, read_result
 from cw.settings import Store
 
 
@@ -41,6 +41,23 @@ class FakeUser32:
 
 
 class RuntimeTests(unittest.TestCase):
+    def test_trenball_moon_button_is_the_yellow_rule_color(self):
+        self.assertEqual(color_button_name('Bet Moon (Next round)'), 'yellow')
+        self.assertEqual(color_button_name('Bet Green (Next round)'), 'green')
+
+    def test_turnbal_bet_state_reads_the_selected_color_button(self):
+        store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        store.set('bet_point_monitor', 1)
+        store.set('bet_points.green', [687, 859])
+        engine = Engine(store, 'turnbal')
+        image = np.zeros((48, 180, 3), dtype=np.uint8)
+        grabber = SimpleNamespace(grab=Mock(return_value=image))
+        reader = SimpleNamespace(read=Mock(return_value=('Bet Green (Next round)', None)))
+
+        self.assertEqual(engine._bet_state(grabber, reader, 'green'), 'open')
+        grabber.grab.assert_called_once_with(
+            {'monitor': 1, 'x': 597, 'y': 835, 'width': 180, 'height': 48})
+
     def test_focus_game_window_selects_nanogames_and_verifies_foreground(self):
         class FakeFocusApi:
             def __init__(self):

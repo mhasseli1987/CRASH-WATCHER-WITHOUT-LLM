@@ -49,6 +49,14 @@ DEFAULTS = {
         "horizon": 5,
         "timeout": 20,
     },
+    # Forecast only the Trend Ball result colors; Classic keeps its own path.
+    "color_forecast": {
+        "enabled": True,
+        "model": "qwen3:1.7b",
+        "url": "http://127.0.0.1:11434/api/generate",
+        "horizon": 6,
+        "timeout": 30,
+    },
     "base_stakes": {},  # Captured once per mode, preserved between cycles/starts.
     "mode_regions": {},
     "min_gap": 2,
@@ -62,7 +70,7 @@ DEFAULTS = {
             "green": True,
             "yellow": True,
             "pair_flip": True,
-            "cashout": True,
+            "cashout": False,
         },
         "classic": {
             "pair_flip": True,

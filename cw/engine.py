@@ -14,16 +14,17 @@ from PySide6.QtCore import QThread, Signal
 
 from .batch import Batch
 from .capture import Grabber, monitor_local, to_absolute
-from .charts import sync_history
+from .charts import sync_history, colors_in_cells
 from .clicker import click_point, focus_game_window, scroll_up, set_numeric_value
 from .window import capture_game_window, place_game_window
 from .forecast import Forecaster
+from .color_forecast import ColorForecaster, COLOR_FA, reduce_yellow_risk
 
 from .ocr import (Reader, amount_matches, parse_result_multiplier, parse_multipliers,
                   text_state, parse_amount, parse_wallet)
 from .stakes import StakeProgression
-from .rules import classify, evaluate
-from .screen_calibration import HistoryNotVisible, detect_layout, read_history, read_result
+from .rules import Decision, classify, evaluate
+from .screen_calibration import HistoryNotVisible, detect_layout, read_history, read_result, color_button_name
 from .settings import ROOT
 
 CAL_DIR = ROOT / "calibration"
@@ -34,6 +35,7 @@ THUMB = (64, 32)
 MATCH_MIN = 0.82
 BET_BUTTON_MIN = 0.58
 BET_BUTTON_MARGIN = 0.06
+TRENBAL_RESULT_TIMEOUT = 180.0
 # How many times one entry may be re-staged before the session gives up on it.
 STAGING_ATTEMPTS = 6
 # A wallet delta smaller than this is noise, not money that moved. OCR drops
@@ -124,6 +126,8 @@ class Engine(QThread):
         self._wait_reason = None
         self._wait_at = 0.0
         self.forecaster = Forecaster(self.store)
+        self.color_forecaster = ColorForecaster(self.store) if mode == "turnbal" else None
+        self._shown_color_forecast = None
         self._forecast_warned = False
         self._forecast_measured = False  # the click delay was already logged for this prediction
         self._cashout_for = None   # cash-out target already written to the site
@@ -231,6 +235,18 @@ class Engine(QThread):
                               error=type(exc).__name__)
         if not values:
             return []
+        color_region = self.store.get("colors_region")
+        if self.mode == "turnbal" and color_region:
+            try:
+                color_image = grabber.grab(color_region)
+                colors = colors_in_cells(color_image, len(values))
+            except Exception as exc:
+                self._waiting('color_chart_error', f'خطای خواندن جدول رنگ: {exc}',
+                              error=type(exc).__name__)
+                return []
+            if len(colors) != len(values) or any(color not in ("red", "green", "yellow") for color in colors):
+                return []
+            return list(zip(values, colors))
         red_thr, yellow_thr = self._thresholds()
         pairs = []
         for value in values:
@@ -263,7 +279,15 @@ class Engine(QThread):
             state = self._match_state(image)
         return value, state or ('run' if value is not None else None), text
 
-    def _button_region(self):
+    def _button_region(self, color=None):
+        if self.mode == "turnbal" and color:
+            point = (self.store.get("bet_points", {}) or {}).get(color)
+            if point:
+                # Read the selected button itself. The shared legacy region can
+                # land between Trenball's three buttons after the page resizes.
+                return dict(monitor=int(self.store.get("bet_point_monitor", 1)),
+                            x=int(point[0]) - 90, y=int(point[1]) - 24,
+                            width=180, height=48)
         return self.store.get(f"mode_regions.{self.mode}.bet_button_region") or self.store.get("bet_button_region")
 
     def _classic_button_region(self, grabber):
@@ -301,18 +325,22 @@ class Engine(QThread):
                                        width=int(width), height=int(height)))
         return candidates[0] if len(candidates) == 1 else None
 
-    def _button_text(self, grabber, reader) -> str:
+    def _button_text(self, grabber, reader, color=None) -> str:
         """What the bet button says right now (its own label is the proof)."""
-        region = self._button_region()
+        region = self._button_region(color)
         if not region:
             return ''
         image = grabber.grab(region)
         if image is None or not getattr(image, 'size', 0):
             return ''
         enlarged = cv2.resize(image, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+        if self.mode == 'turnbal' and self.store.get('screen_result_auto') and color:
+            label = reader.read_line(enlarged[12:-12]).lower()
+            if label.strip() in ('bet red', 'bet green', 'bet moon', 'bet yellow') or 'cancel' in label or 'next' in label:
+                return label
         return reader.read(enlarged)[0].lower()
 
-    def _bet_state(self, grabber, reader):
+    def _bet_state(self, grabber, reader, color=None):
         """queued (a bet is in), open (the button would place one), or None.
 
         This is how a click that the site never took is told apart from a bet
@@ -321,7 +349,7 @@ class Engine(QThread):
         """
         if self.mode == "classic" and self.store.get("edge_window"):
             return "open" if self._classic_button_region(grabber) else None
-        text = self._button_text(grabber, reader)
+        text = self._button_text(grabber, reader, color)
         if not text:
             return None
         if any(word in text for word in BET_QUEUED_WORDS):
@@ -580,6 +608,15 @@ class Engine(QThread):
         image = grabber.grab(region)
         if image is None or not getattr(image, 'size', 0):
             return None
+        if self.mode == 'turnbal' and self.store.get('screen_result_auto'):
+            # The upper line is the currency name, the lower one is the balance.
+            h = image.shape[0]
+            line = image[round(h * .47):round(h * .88)]
+            text = reader.read_line(cv2.resize(line, None, fx=3, fy=3)).strip().replace(',', '.')
+            whole, _, fraction = text.partition('.')
+            if whole.isdecimal() and fraction.isdecimal() and len(fraction) >= 6:
+                self._balance = float(text)
+                return self._balance
         enlarged = cv2.resize(image, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC)
         text, _ = reader.read(enlarged)
         value = parse_wallet(text)
@@ -606,6 +643,19 @@ class Engine(QThread):
             return 'loss'
         return None
 
+    @staticmethod
+    def _turnbal_settled_outcome(before, after, stake):
+        """Trendbal color payouts vary; classify a real wallet gain as a win."""
+        if before is None or after is None or stake is None:
+            return None
+        delta = after - before
+        tolerance = float(stake) * .02 + 1e-9
+        if delta > tolerance:
+            return 'win'
+        if abs(delta + float(stake)) <= tolerance:
+            return 'loss'
+        return None
+
     def _amount_field_text(self, grabber, reader, region=None, expected=None) -> str:
         """The stake input as OCR sees it (enlarged like the cash-out field)."""
         return self._box_text(
@@ -615,6 +665,15 @@ class Engine(QThread):
 
     def _read_amount(self, grabber, reader, region=None):
         """Strict read of the field: one number only (used for the base stake)."""
+        if self.mode == 'turnbal' and self.store.get('screen_result_auto') and region:
+            image = grabber.grab(region)
+            if image is not None and image.size:
+                pad = image.shape[0] // 6
+                line = cv2.resize(image[pad:-pad], None, fx=3, fy=3)
+                text = reader.read_line(line)
+                amount = parse_amount(text)
+                if amount is not None and ('.' in text or ',' in text):
+                    return amount
         return parse_amount(self._amount_field_text(grabber, reader, region))
 
     def _amount_is_set(self, grabber, reader, amount, region=None) -> bool:
@@ -645,13 +704,29 @@ class Engine(QThread):
                     'مبلغ پایه از ورودی سایت تأیید نشد؛ مبلغ پایه را در تنظیمات وارد کنید')
             self.store.set(f'base_stakes.{self.mode}', str(base))
             self.store.save()
-        stakes = StakeProgression(base)
+        stakes = StakeProgression(base, max_doublings=4 if self.mode == 'turnbal' else None)
         self._record('base_stake', amount=str(stakes.base))
         return stakes
 
     def _set_amount(self, amount, grabber, reader):
         if self._stop or not self.store.get('live_bets', True):
             return False
+        if self.mode == 'turnbal' and self.store.get('screen_result_auto'):
+            region = self.store.get('mode_regions.turnbal.amount_region')
+            current = self._read_amount(grabber, reader, region) if region else None
+            if current is not None:
+                # The calibrated field includes the leading digits. Cropping
+                # off the currency icon can also remove the first digit.
+                if current != amount:
+                    point = (region['x'] + region['width'] // 3, region['y'] + region['height'] // 2)
+                    if self._stop or not focus_game_window():
+                        return False
+                    set_numeric_value(*to_absolute(point, grabber.monitors(), region.get('monitor', 1)), amount)
+                    time.sleep(.1)
+                if self._read_amount(grabber, reader, region) == amount:
+                    self._verified_amount = amount
+                    self._record('stake_setting', amount=str(amount), verified=True, source='calibration')
+                    return True
         anchor = self._field_anchor(grabber, reader, 'amount')
         if anchor:
             point, region = anchor
@@ -745,8 +820,14 @@ class Engine(QThread):
             if self._stop:
                 return False
             try:
-                fields, values = detect_layout(grabber.grab(local), local, reader,
-                                               self.mode, self._enabled('cashout'))
+                fields, values = detect_layout(
+                    grabber.grab(local), local, reader, self.mode,
+                    self._enabled('cashout'),
+                    fallback_bet_points=(self.store.get('bet_points')
+                                         if self.mode == 'turnbal' else None),
+                    fallback_bet_point_monitor=self.store.get('bet_point_monitor'),
+                    fallback_reference_region=(self.store.get('history_region')
+                                               if self.mode == 'turnbal' else None))
             except ValueError as exc:
                 if attempt == 2:
                     self._record('screen_fix_failed', error=str(exc))
@@ -785,9 +866,14 @@ class Engine(QThread):
             self._exit_reason = 'screen_fixed'
             return
         classic_button = self.mode == "classic" and bool(self.store.get("edge_window"))
+        track_rounds = self.mode == 'turnbal' and bool(self.store.get('history_scan_region'))
+        round_row = pending_row = end_time = None
+        live_samples = []
+        settled_balance = None
         stakes = self._start_stakes(grabber, reader)
         cumulative_profit = Decimal('0')
         active = False
+        active_color = None
         entered_at = charts_at = active_notice_at = 0.0
         candidate = None
         stable = 0
@@ -805,6 +891,33 @@ class Engine(QThread):
         self.message.emit(f"چرخه ۱ — جمع‌آوری {observe_count} نتیجه؛ پایه {stakes.base}")
         while not self._stop:
             now = time.monotonic()
+            if track_rounds and batch.plan and end_time is None:
+                # A persistent BANG belongs to the previous round. Only a
+                # stable one-card shift opens another entry window.
+                row = self._read_charts(grabber, reader)
+                if self.store.get('history_newest_first', False):
+                    row.reverse()
+                signature = tuple(v for v, _ in row)
+                if signature and signature != round_row and signature == pending_row:
+                    if signature[:-1] == round_row[1:]:
+                        end_time = time.monotonic()
+                        live_samples.append(row[-1])
+                        live_samples = live_samples[-observe_count:]
+                        self.round_result.emit(*row[-1])
+                        self._record('turnbal_round_end', cycle=cycle, color=row[-1][1])
+                    elif active:
+                        self._exit_reason = 'history_gap'
+                        self._say('ترتیب نتایج مشخص نیست؛ برای جلوگیری از کلیک تکراری متوقف شد')
+                        return
+                    round_row = signature
+                pending_row = signature
+                if end_time is None:
+                    if active and now - entered_at > TRENBAL_RESULT_TIMEOUT:
+                        self._exit_reason = 'round_read_timeout'
+                        self._say('نتیجهٔ جدید در تاریخچه پیدا نشد؛ اجرا متوقف شد')
+                        return
+                    time.sleep(.1)
+                    continue
             if active:
                 confirmed = None
                 balance = self._read_balance(grabber, reader)
@@ -815,6 +928,8 @@ class Engine(QThread):
                     self._record('baseline_late', balance=balance)
                 stake_now = float(stakes.amount)
                 settle_ready = False
+                if track_rounds and balance is None:
+                    settle_candidate, settle_stable = None, 0
                 if baseline is not None and balance is not None:
                     if (settle_candidate is not None
                             and abs(balance - settle_candidate) <= BALANCE_EPS):
@@ -829,15 +944,38 @@ class Engine(QThread):
                     # other hand, is final the moment the wallet shows it, so a
                     # round that flies for minutes does not park the session.
                     value, state, _ = self._chart_result(grabber, reader)
-                    round_over = state == 'bang'
+                    round_over = (now - end_time >= 1.2) if track_rounds else state == 'bang'
                     if self.store.get('screen_result_auto'):
                         self.reading.emit(float(value or 0), state or 'searching')
-                    outcome = self._settled_outcome(
-                        baseline, balance, stake_now, active_target)
+                    if self.mode == 'turnbal':
+                        outcome = self._turnbal_settled_outcome(
+                            baseline, balance, stake_now)
+                    else:
+                        outcome = self._settled_outcome(
+                            baseline, balance, stake_now, active_target)
                     if outcome == 'win' or round_over:
                         confirmed = outcome
+                if track_rounds and confirmed is None:
+                    if now - end_time < 5:
+                        time.sleep(.1)
+                        continue
+                    self._record('round_unknown', cycle=cycle, baseline=baseline, balance=balance,
+                                 stake=str(stakes.amount), color=active_color)
+                    self._exit_reason = 'round_outcome_unknown'
+                    self._say('موجودی با مبلغ شرط تطابق ندارد؛ برای جلوگیری از کلیک تکراری متوقف شد')
+                    return
                 if (confirmed is None and round_over and baseline is not None
                         and abs(balance - baseline) > BALANCE_EPS):
+                    if self.mode == 'turnbal':
+                        # A color payout cannot be inferred from the multiplier
+                        # target. If the wallet delta is ambiguous, don't replay
+                        # the same decision with a stale stake.
+                        self._record('round_unknown', cycle=cycle,
+                                     delta=round(balance - baseline, 8),
+                                     next_stake=str(stakes.amount))
+                        self._say('نتیجهٔ این شرط نامشخص است؛ برای جلوگیری از کلیک اضافه متوقف شد')
+                        self._exit_reason = 'round_outcome_unknown'
+                        return
                     # The wallet changed but did not prove a win or loss.
                     # Never repeat the final doubled stake after that round.
                     if stakes.at_limit:
@@ -861,7 +999,8 @@ class Engine(QThread):
                     # bet that is no longer on the site is not. The wait is long
                     # enough that a bet queued for the next round has already
                     # been deducted, so this cannot cancel it by mistake.
-                    if self._bet_state(grabber, reader) == 'open':
+                    button_state = self._bet_state(grabber, reader, active_color)
+                    if button_state == 'open':
                         open_reads += 1
                         if open_reads >= 2:
                             self._record('bet_missing', cycle=cycle,
@@ -875,6 +1014,13 @@ class Engine(QThread):
                             continue
                     else:
                         open_reads = 0
+                if (self.mode == "turnbal" and active
+                        and now - entered_at > TRENBAL_RESULT_TIMEOUT):
+                    self._record('round_read_timeout', cycle=cycle,
+                                 elapsed=round(now - entered_at, 1), color=active_color)
+                    self._say('نتیجهٔ دور خوانده نشد؛ برای جلوگیری از شرط اضافه اجرا متوقف شد')
+                    self._exit_reason = 'round_read_timeout'
+                    return
                 if now - active_notice_at >= 10:
                     # A silent wait looks like a dead bot; say the round is
                     # still running so the run is not stopped by hand.
@@ -891,12 +1037,29 @@ class Engine(QThread):
                 else:
                     candidate, stable = pairs, 1
                 if pairs and stable >= 2:
+                    prior = batch.previous
                     fresh = batch.observe(pairs, resync_on_gap=bool(self.store.get('history_scan_region')))
                     if fresh:
                         self.history_seen.emit(list(batch.samples if not batch.plan else pairs))
                         for value, color in fresh:
                             self.round_result.emit(value, color)
                     batch.prepare(self.mode, self._enabled, float(self.store.get('cashout_target', 1.9)))
+                    if track_rounds and batch.plan:
+                        round_row = tuple(v for v, _ in pairs)
+                        pending_row = None
+                        end_time = time.monotonic() if prior and len(fresh) == 1 else None
+                    if self.color_forecaster and batch.plan and len(batch.samples) >= observe_count:
+                        colors = [color for _, color in batch.samples]
+                        if self.color_forecaster.request(colors):
+                            self.message.emit('تحلیل شش رنگ آینده با Ollama…')
+                        prediction = self.color_forecaster.result(colors)
+                        if prediction and self._shown_color_forecast != (tuple(colors), tuple(prediction)):
+                            self._shown_color_forecast = (tuple(colors), tuple(prediction))
+                            self.message.emit('پیشنهاد رنگ Ollama: ' + ' · '.join(COLOR_FA[c] for c in prediction))
+                        failure = self.color_forecaster.failure(colors)
+                        if failure and self._shown_color_forecast != (tuple(colors), 'failed'):
+                            self._shown_color_forecast = (tuple(colors), 'failed')
+                            self.message.emit(f'پیش‌بینی رنگ ناموفق بود: {failure}')
                     if (self.forecaster.enabled and batch.next
                             and self.forecaster.request([value for value, _ in batch.samples])):
                         self._forecast_measured = False
@@ -917,7 +1080,10 @@ class Engine(QThread):
                              next_stake=str(next_amount), losses=stakes.losses,
                              next_cashout=stakes.cashout_target if auto_cashout else None)
                 # پیگیری سود/زیان تجمعی برای حدضرر و حد سود.
-                if confirmed == 'win':
+                if track_rounds:
+                    cumulative_profit += Decimal(str(balance)) - Decimal(str(baseline))
+                    settled_balance = balance
+                elif confirmed == 'win':
                     cumulative_profit += bet_stake * (Decimal(str(active_target or 0)) - Decimal(1))
                 else:
                     cumulative_profit -= bet_stake
@@ -939,6 +1105,17 @@ class Engine(QThread):
                 entry_staged = False
                 if batch.done:
                     self._record('batch_finished', cycle=cycle, rounds_observed=play_count)
+                    if track_rounds:
+                        # Keep a rolling observation window during play.
+                        batch.samples = (batch.samples + live_samples)[-observe_count:]
+                        live_samples.clear()
+                        batch.completed = 0
+                        batch.plan = ()
+                        batch.prepare(self.mode, self._enabled, float(self.store.get('cashout_target', 1.9)))
+                        self.color_forecaster.request([color for _, color in batch.samples])
+                        self.history_seen.emit(list(batch.samples))
+                        cycle += 1
+                        continue
                     batch.restart()
                     candidate, stable = None, 0
                     self._chart_image = None
@@ -951,15 +1128,37 @@ class Engine(QThread):
                 time.sleep(.1)
                 continue
 
+            # Trendbal uses the Ollama color forecast to set the remaining
+            # entries in this batch; Classic never creates a ColorForecaster.
+            if self.mode == 'turnbal' and self.color_forecaster and batch.plan:
+                forecast_colors = [color for _, color in batch.samples]
+                raw_colors = self.color_forecaster.result(forecast_colors)
+                if raw_colors:
+                    safe_colors = reduce_yellow_risk(raw_colors)
+                    fallback = next((c for c in safe_colors if c in ('red', 'green')), 'green')
+                    safe_colors = (safe_colors + [fallback] * play_count)[:play_count]
+                    target = batch.plan[0].target
+                    prefix = batch.plan[:batch.completed]
+                    remaining = tuple(Decision('پیشنهاد Ollama', color, target)
+                                      for color in safe_colors[batch.completed:])
+                    batch.plan = prefix + remaining
+
             decision = batch.next
             if decision:
+                if self.mode == 'turnbal':
+                    previous_amount = stakes.amount
+                    next_amount = stakes.prepare_color(decision.color)
+                    if next_amount != previous_amount:
+                        self._record('yellow_base_stake', previous_stake=str(previous_amount),
+                                     next_stake=str(next_amount), losses=stakes.losses)
+                        self._say('شرط زرد با مبلغ پایه ثبت می‌شود')
                 if auto_cashout:
                     decision = replace(decision, target=stakes.cashout_target)
                 if not entry_staged:
                     # Slow input/OCR work happens while the prediction is still
                     # being computed, never between its arrival and the click.
                     try:
-                        if classic_button and not focus_game_window():
+                        if (classic_button or track_rounds) and not focus_game_window():
                             raise ValueError('پنجرهٔ Nanogames برای ثبت مبلغ و کش‌اوت در پیش‌زمینه نیست')
                         self._stage_entry(decision, stakes.amount, grabber, reader)
                     except (ValueError, OSError) as exc:
@@ -975,13 +1174,13 @@ class Engine(QThread):
                     staging_failures = 0
                     entry_staged = True
                 values = [value for value, _ in batch.samples]
-                forecast = self.forecaster.result(values)
+                forecast = None if track_rounds else self.forecaster.result(values)
                 failure = self.forecaster.failure(values)
                 if failure and not self._forecast_warned:
                     self._forecast_warned = True
                     self._record('forecast_failed', error=failure)
                     self.message.emit('پیش‌بینی Ollama ناموفق بود؛ کلیک پس از تشخیص پایان دور')
-                if not forecast and not failure and self.forecaster.enabled:
+                if not track_rounds and not forecast and not failure and self.forecaster.enabled:
                     # The end-of-round screen cannot change the entry any more;
                     # skipping its OCR keeps the click at the answer's arrival.
                     self._waiting('waiting_forecast', '۱۰ نتیجه آماده؛ منتظر پیش‌بینی Ollama',
@@ -1005,6 +1204,7 @@ class Engine(QThread):
                         self._exit_reason = 'click_refused'
                         return
                     active = True
+                    active_color = decision.color
                     active_target = decision.target
                     settle_candidate, settle_stable, confirmed = None, 0, None
                     entered_at = active_notice_at = time.monotonic()
@@ -1026,9 +1226,44 @@ class Engine(QThread):
                         f'چرخه {cycle} — کلیک پیش‌بینی برای دست {batch.completed + 1} از {play_count}؛ مبلغ {stakes.amount}')
                     continue
 
+            if track_rounds and decision:
+                if end_time is None:
+                    continue
+                first = self._read_balance(grabber, reader)
+                baseline = self._read_balance(grabber, reader)
+                label = self._button_text(grabber, reader, decision.color)
+                _, phase, _ = self._chart_result(grabber, reader)
+                if phase == 'run' or time.monotonic() - end_time > 6:
+                    self._record('entry_window_missed', cycle=cycle, phase=phase)
+                    end_time = None
+                    entry_staged = False
+                    continue
+                if (first is None or baseline is None or abs(first - baseline) > BALANCE_EPS
+                        or 'bet' not in label or color_button_name(label) != decision.color
+                        or any(word in label for word in (*BET_QUEUED_WORDS, 'next'))
+                        or not focus_game_window()):
+                    time.sleep(.1)
+                    continue
+                field = self.store.get('mode_regions.turnbal.amount_region')
+                if field and self._read_amount(grabber, reader, field) != stakes.amount:
+                    entry_staged = False
+                    time.sleep(.1)
+                    continue
+                if time.monotonic() - end_time > 6:
+                    end_time = None
+                    entry_staged = False
+                    continue
+                if settled_balance is not None and abs(baseline - settled_balance) > BALANCE_EPS:
+                    self._exit_reason = 'balance_changed_before_click'
+                    self._say('موجودی پس از ثبت نتیجه تغییر کرد؛ کلیک بعدی انجام نشد')
+                    return
+                self._pending_entry = decision
+                entry_prepared = True
+                end_time = None
+                pending_row = None
             button_open = classic_button and decision and self._classic_button_region(grabber)
             state, value, text = None, None, ''
-            if not button_open:
+            if not button_open and not (track_rounds and entry_prepared):
                 value, state, text = self._chart_result(grabber, reader)
                 if state:
                     self.reading.emit(float(value or 0), state)
@@ -1039,7 +1274,7 @@ class Engine(QThread):
                               samples=len(batch.samples))
             elif classic_button and not button_open:
                 self._waiting("waiting_bet_button", "منتظر نمایش دکمهٔ فعال Bet")
-            elif not classic_button and state != 'bang':
+            elif not classic_button and state != 'bang' and not (track_rounds and entry_prepared):
                 pending = self.forecaster.enabled and not self.forecaster.result(
                     [value for value, _ in batch.samples])
                 reason = 'waiting_forecast' if pending else 'waiting_end'
@@ -1077,6 +1312,7 @@ class Engine(QThread):
                     return
                 self._pending_entry = None
                 active = True
+                active_color = decision.color
                 active_target = decision.target
                 settle_candidate, settle_stable, confirmed = None, 0, None
                 entered_at = active_notice_at = time.monotonic()

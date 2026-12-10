@@ -19,6 +19,15 @@ def _named(boxes, text):
     return next((box for label, box in boxes if text in label.lower()), None)
 
 
+def color_button_name(text):
+    """Map the site's button label to the color used by Trendbal rules."""
+    words = re.findall(r"[a-z]+", str(text).lower())
+    if words and words[0] == 'bet':
+        words = words[1:]
+    aliases = {'red': 'red', 'green': 'green', 'yellow': 'yellow', 'moon': 'yellow'}
+    return next((aliases[word] for word in words[:3] if word in aliases), None)
+
+
 def _crop(image, x, y, width, height):
     return image[max(0, y):max(0, y + height), max(0, x):max(0, x + width)]
 
@@ -102,7 +111,8 @@ def read_result(image, reader):
     return None, None, ''
 
 
-def detect_layout(frame, window, reader, mode, require_cashout):
+def detect_layout(frame, window, reader, mode, require_cashout, fallback_bet_points=None,
+                  fallback_bet_point_monitor=None, fallback_reference_region=None):
     """Return only a layout with all regions required for the selected mode."""
     height, width = frame.shape[:2]
     boxes = reader.read_boxes(frame)
@@ -186,12 +196,27 @@ def detect_layout(frame, window, reader, mode, require_cashout):
             x - chart_width * .19, y - h, x + w + chart_width * .19, y + h * 2.35)
     else:
         points = {}
-        for color in ('red', 'green', 'yellow'):
-            box = next((box for text, box in lower if re.fullmatch(rf'(?:bet\s+)?{color}', text)), None)
-            if box:
+        for label, box in lower:
+            color = color_button_name(label)
+            if color and color not in points:
                 x, y, w, h = box
                 points[color] = [window['x'] + round(x + w / 2), window['y'] + round(y + h / 2)]
-        if len(points) != 3:
-            raise ValueError('سه دکمهٔ رنگی Trenball شناسایی نشدند')
-        result.update(bet_points=points, bet_point_monitor=window['monitor'])
+        missing = [color for color in ('red', 'green', 'yellow') if color not in points]
+        if missing:
+            fallback = fallback_bet_points if isinstance(fallback_bet_points, dict) else {}
+            if all(color in fallback for color in missing):
+                reference = fallback_reference_region if isinstance(fallback_reference_region, dict) else {}
+                old_monitor = int(fallback_bet_point_monitor or window['monitor'])
+                if old_monitor != int(window['monitor']) or int(reference.get('monitor', old_monitor)) != old_monitor:
+                    raise ValueError('جای دکمه‌های رنگی برای نمایشگر فعلی کالیبره نشده')
+                dx = int(result['history_region']['x']) - int(reference.get('x', result['history_region']['x']))
+                dy = int(result['history_region']['y']) - int(reference.get('y', result['history_region']['y']))
+                for color in missing:
+                    points[color] = [int(fallback[color][0]) + dx, int(fallback[color][1]) + dy]
+                result['bet_point_monitor'] = old_monitor
+            else:
+                raise ValueError('سه دکمهٔ رنگی Trenball شناسایی نشدند')
+        else:
+            result['bet_point_monitor'] = window['monitor']
+        result['bet_points'] = points
     return result, values

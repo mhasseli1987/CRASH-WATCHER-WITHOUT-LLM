@@ -21,7 +21,7 @@ class Decision:
 TURNBAL = (
     Rule("red", "سیگنال قرمز", "۳ سبزِ پشت‌هم ← قرمز"),
     Rule("green", "سیگنال سبز", "بعد از زرد ← سبز"),
-    Rule("yellow", "سیگنال زرد", "۸ دور بی‌زرد ← زرد"),
+    Rule("yellow", "سیگنال زرد", "۱۲ دور بی‌زرد ← زرد"),
     Rule("pair_flip", "پیرو جفت", "دو رنگ یکسان ← رنگ مخالف"),
     Rule("cashout", "کش‌اوت خودکار", "۱٫۹۰ ← ۱٫۷۰ ← ۱٫۶۰ ← ۱٫۴۰ با باخت پیاپی"),
 )
@@ -76,7 +76,8 @@ def _turnbal(colors, enabled, target):
         return Decision("سیگنال قرمز", "red", target)
     if enabled("green") and len(colors) >= 2 and colors[-2] == "yellow":
         return Decision("سیگنال سبز", "green", target)
-    if enabled("yellow") and "yellow" not in colors[-8:]:
+    # Yellow is the riskiest option in Trend Ball; wait for a longer absence.
+    if enabled("yellow") and len(colors) >= 12 and "yellow" not in colors[-12:]:
         return Decision("سیگنال زرد", "yellow", target)
     if enabled("pair_flip") and streak == 2:
         return Decision("پیرو جفت", OPPOSITE[color], target)

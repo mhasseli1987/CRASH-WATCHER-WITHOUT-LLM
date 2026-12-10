@@ -124,9 +124,10 @@ class EarlyClickTests(unittest.TestCase):
         clicks, events = [], []
         run_engine(engine, "Starts in 5.2 s", clicks, events)
         self.assertEqual(len(clicks), 1)
-        # No yellow in the ten samples, so the turnbal yellow rule owns the
-        # bet; the model's numbers only decide when the click is sent.
-        self.assertEqual(clicks[0][1], "yellow")
+        # Ten samples are insufficient for the 12-round yellow rule, so the
+        # safe non-yellow fallback is selected; multiplier predictions only
+        # decide when the click is sent.
+        self.assertEqual(clicks[0][1], "red")
         entries = [data for event, data in events if event == "entry_click"]
         self.assertEqual(entries[0]["source"], "forecast")
         self.assertEqual(entries[0]["predictions"], [1.2, 1.3, 1.15, 2.5, 1.05])
