@@ -133,7 +133,7 @@ class Reader:
     """پوشش نازک RapidOCR نسخهٔ ۳."""
 
     def __init__(self):
-        from rapidocr import RapidOCR
+        from rapidocr.main import RapidOCR
 
         # Separate default ONNX pools for detection/classification/recognition
         # oversubscribe the CPU and can miss the short between-round screen.

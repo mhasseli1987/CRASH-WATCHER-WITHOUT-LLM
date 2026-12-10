@@ -3,11 +3,14 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
 from copy import deepcopy
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+BUNDLE_ROOT = Path(__file__).resolve().parent.parent
+ROOT = (Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CrashWatcherWithoutLLM"
+        if getattr(sys, "frozen", False) else BUNDLE_ROOT)
 PATH = ROOT / "settings.json"
 
 DEFAULTS = {
@@ -90,7 +93,10 @@ class Store:
 
     def load(self) -> None:
         try:
-            incoming = json.loads(self.path.read_text(encoding="utf-8"))
+            source = self.path
+            if source == PATH and not source.exists():
+                source = BUNDLE_ROOT / "settings.example.json"
+            incoming = json.loads(source.read_text(encoding="utf-8"))
         except Exception:
             incoming = None
         if isinstance(incoming, dict):

@@ -4,70 +4,114 @@
     "y": 67,
     "width": 1377,
     "height": 905,
-    "maximized": false
+    "maximized": false,
+    "monitor": 1
   },
+  "window_geometry": "AdnQywADAAAAAAWdAAAADAAAB3IAAANoAAAFnQAAACsAAAdyAAADaAAAAAAAAAAAB4AAAAWdAAAAKwAAB3IAAANo",
   "result_region": {
     "monitor": 1,
-    "x": 400,
-    "y": 420,
-    "width": 260,
-    "height": 70
+    "x": 300,
+    "y": 290,
+    "width": 460,
+    "height": 283
   },
   "bet_points": {
     "red": [
-      338,
-      858
+      334,
+      859
     ],
     "green": [
-      552,
-      858
+      540,
+      859
     ],
     "yellow": [
-      765,
-      858
+      750,
+      859
     ]
   },
   "bet_point_monitor": 1,
   "x2_region": {
     "monitor": 1,
-    "x": 742,
-    "y": 755,
-    "width": 124,
-    "height": 35
+    "x": 415,
+    "y": 875,
+    "width": 67,
+    "height": 27
   },
   "bet_button_region": {
     "monitor": 1,
-    "x": 410,
-    "y": 729,
-    "width": 284,
-    "height": 53
+    "x": 439,
+    "y": 734,
+    "width": 229,
+    "height": 46
+  },
+  "wallet_region": {
+    "monitor": 1,
+    "x": 933,
+    "y": 147,
+    "width": 110,
+    "height": 51
   },
   "history_region": {
     "monitor": 1,
-    "x": 350,
-    "y": 294,
-    "width": 430,
-    "height": 15
+    "x": 330,
+    "y": 265,
+    "width": 460,
+    "height": 49
   },
   "colors_region": {
     "monitor": 1,
-    "x": 853,
-    "y": 315,
-    "width": 359,
-    "height": 134
+    "x": 966,
+    "y": 298,
+    "width": 367,
+    "height": 162
   },
   "history_count": 6,
   "history_newest_first": false,
-  "observe_count": 10,
-  "play_count": 6,
-  "stop_loss": 0,
-  "take_profit": 0,
-  "bot_mode": "turnbal",
+  "observe_count": 7,
+  "play_count": 10,
+  "stop_loss": 80.0,
+  "take_profit": 0.0,
+  "bot_mode": "classic",
   "thresholds": {
     "red": 2.0,
     "yellow": 10.0
   },
   "cashout_target": 1.9,
+  "forecast": {
+    "enabled": false,
+    "model": "qwen3:1.7b",
+    "url": "http://127.0.0.1:11434/api/generate",
+    "horizon": 5,
+    "timeout": 20
+  },
+  "base_stakes": {
+    "classic": "2"
+  },
+  "mode_regions": {
+    "classic": {
+      "bet_button_region": {
+        "monitor": 1,
+        "x": 401,
+        "y": 725,
+        "width": 302,
+        "height": 50
+      },
+      "amount_region": {
+        "monitor": 1,
+        "x": 241,
+        "y": 868,
+        "width": 165,
+        "height": 41
+      },
+      "auto_cashout_region": {
+        "monitor": 1,
+        "x": 576,
+        "y": 868,
+        "width": 165,
+        "height": 41
+      }
+    }
+  },
   "min_gap": 2,
   "max_streak": 3,
   "interval_ms": 250,
@@ -89,64 +133,12 @@
       "cashout": true
     }
   },
-  "classic_bet_point": [
-    552,
-    755
-  ],
-  "classic_auto_cashout_region": {
+  "history_scan_region": {
     "monitor": 1,
-    "x": 571,
-    "y": 868,
-    "width": 297,
-    "height": 42
+    "x": 330,
+    "y": 146,
+    "width": 460,
+    "height": 287
   },
-  "mode_regions": {
-    "turnbal": {
-      "bet_button_region": {
-        "monitor": 1,
-        "x": 236,
-        "y": 837,
-        "width": 204,
-        "height": 44
-      },
-      "amount_region": {
-        "monitor": 1,
-        "x": 252,
-        "y": 760,
-        "width": 350,
-        "height": 24
-      }
-    },
-    "classic": {
-      "bet_button_region": {
-        "monitor": 1,
-        "x": 410,
-        "y": 729,
-        "width": 284,
-        "height": 53
-      },
-      "amount_region": {
-        "monitor": 1,
-        "x": 268,
-        "y": 877,
-        "width": 130,
-        "height": 25
-      }
-    }
-  },
-  "base_stakes": {},
-  "forecast": {
-    "enabled": true,
-    "model": "qwen3:1.7b",
-    "url": "http://127.0.0.1:11434/api/generate",
-    "horizon": 5,
-    "timeout": 20
-  },
-  "wallet_region": {
-    "monitor": 1,
-    "x": 900,
-    "y": 150,
-    "width": 160,
-    "height": 50
-  }
+  "screen_result_auto": true
 }
