@@ -44,6 +44,10 @@ STAGING_ATTEMPTS = 6
 BALANCE_EPS = 1e-5
 # Seconds with an unmoved wallet before the bet button decides if a bet exists.
 STUCK_AFTER = 45.0
+# Do not keep a pre-bet entry open indefinitely when the wallet OCR is unreadable.
+PREBET_WALLET_TIMEOUT = 15.0
+# Auto-cashout should settle promptly; cap an active Classic round with no readable result.
+CLASSIC_RESULT_TIMEOUT = 180.0
 # The site's own button labels: a queued bet can be cancelled, an empty one is a bet.
 BET_QUEUED_WORDS = ('cancel', 'cacel', 'cance', 'canel')
 BET_OPEN_WORDS = ('bet',)
@@ -617,11 +621,39 @@ class Engine(QThread):
             if whole.isdecimal() and fraction.isdecimal() and len(fraction) >= 6:
                 self._balance = float(text)
                 return self._balance
-        enlarged = cv2.resize(image, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC)
+        readings = []
+        if self.mode == 'classic':
+            # Nanogames shows the NND ticker and balance on separate lines.
+            # Read only the lower balance line so OCR cannot merge the ticker
+            # or Wallet button into the number.
+            height = image.shape[0]
+            amount_line = image[round(height * .45):round(height * .98), :]
+            if amount_line.size:
+                line_text = reader.read_line(cv2.resize(
+                    amount_line, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC))
+                readings.append(line_text)
+                amount = parse_amount(line_text)
+                if amount is not None:
+                    self._balance = float(amount)
+                    self._record('wallet_read', method='nnd_amount_line')
+                    return self._balance
+        # Match the 2x read used by screen calibration. A 4x-only read often
+        # blurs the tiny decimal separator and turns the wallet into a word/number.
+        enlarged = cv2.resize(image, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
         text, _ = reader.read(enlarged)
         value = parse_wallet(text)
+        readings.append(text)
         if value is None:
-            self._record('wallet_unreadable', ocr_text=text)
+            # The wallet badge is a single line; recognition-only can recover
+            # punctuation missed by the detector path.
+            read_line = getattr(reader, 'read_line', None)
+            if callable(read_line):
+                line = read_line(cv2.resize(image, None, fx=3, fy=3,
+                                            interpolation=cv2.INTER_CUBIC))
+                readings.append(line)
+                value = parse_wallet(line)
+        if value is None:
+            self._record('wallet_unreadable', ocr_text=' | '.join(readings))
         else:
             self._balance = value
         return value
@@ -888,6 +920,8 @@ class Engine(QThread):
         cycle = 1
         staging_failures = 0
         open_reads = 0
+        wallet_wait_since = None
+        wallet_wait_attempts = 0
         self.message.emit(f"چرخه ۱ — جمع‌آوری {observe_count} نتیجه؛ پایه {stakes.base}")
         while not self._stop:
             now = time.monotonic()
@@ -992,6 +1026,16 @@ class Engine(QThread):
                     self._pending_entry = None
                     open_reads = 0
                     continue
+                if (self.mode == 'classic' and active and confirmed is None
+                        and now - entered_at > CLASSIC_RESULT_TIMEOUT):
+                    self._record('round_read_timeout', cycle=cycle,
+                                 elapsed=round(now - entered_at, 1),
+                                 wallet_readable=balance is not None, color=active_color)
+                    self._say(
+                        'نتیجهٔ شرط پس از ۳ دقیقه تأیید نشد؛ '
+                        'برای جلوگیری از شرط اضافه اجرا متوقف شد')
+                    self._exit_reason = 'round_read_timeout'
+                    return
                 if (active and now - entered_at > STUCK_AFTER
                         and baseline is not None and balance is not None
                         and abs(balance - baseline) <= BALANCE_EPS):
@@ -1282,19 +1326,44 @@ class Engine(QThread):
                         else '۱۰ نتیجه آماده؛ منتظر تشخیص پایان دور')
                 self._waiting(reason, note, state=state, result_text=text)
             entry_open = button_open if classic_button else state == 'bang' and value is not None
+            if not entry_open:
+                wallet_wait_since = None
+                wallet_wait_attempts = 0
             if decision and entry_open and not entry_prepared:
                 self._pending_entry = decision
                 baseline = self._balance_before_bet(grabber, reader)
                 if baseline is None:
                     if classic_button:
                         self._pending_entry = None
-                        self._waiting("balance_unavailable", "منتظر خواندن موجودی کیف پول پیش از کلیک")
+                        now = time.monotonic()
+                        if wallet_wait_since is None:
+                            wallet_wait_since = now
+                        wallet_wait_attempts += 1
+                        elapsed = now - wallet_wait_since
+                        if elapsed >= PREBET_WALLET_TIMEOUT:
+                            self._exit_reason = 'wallet_unreadable'
+                            self._record('wallet_read_timeout',
+                                         attempts=wallet_wait_attempts,
+                                         elapsed=round(elapsed, 1))
+                            self._say(
+                                'موجودی کیف پول خوانده نشد؛ برای جلوگیری از کلیک اشتباه اجرا متوقف شد. '
+                                'فیکس صفحه خودکار را بزنید و دوباره شروع کنید')
+                            return
+                        remaining = max(0, int(PREBET_WALLET_TIMEOUT - elapsed))
+                        self._waiting(
+                            "balance_unavailable",
+                            f"موجودی کیف پول خوانده نشد؛ تلاش مجدد تا {remaining} ثانیه")
                         time.sleep(.25)
                         continue
+                    wallet_wait_since = None
+                    wallet_wait_attempts = 0
                     # The balance confirms the outcome only; one bad read must
                     # not drop an entry that was already decided.
                     self._record('balance_unavailable')
                     self.message.emit('موجودی کیف پول خوانده نشد؛ نتیجه با اولین خواندن معتبر تأیید می‌شود')
+                else:
+                    wallet_wait_since = None
+                    wallet_wait_attempts = 0
                 entry_prepared = True
                 if not classic_button:
                     continue
