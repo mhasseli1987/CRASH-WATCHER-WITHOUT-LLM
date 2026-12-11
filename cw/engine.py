@@ -44,6 +44,8 @@ STAGING_ATTEMPTS = 6
 BALANCE_EPS = 1e-5
 # Seconds with an unmoved wallet before the bet button decides if a bet exists.
 STUCK_AFTER = 45.0
+# Let the game apply the cash-out and stake fields before sending the Bet click.
+BET_CLICK_DELAY = 0.5
 # Do not keep a pre-bet entry open indefinitely when the wallet OCR is unreadable.
 PREBET_WALLET_TIMEOUT = 15.0
 # Auto-cashout should settle promptly; cap an active Classic round with no readable result.
@@ -386,6 +388,9 @@ class Engine(QThread):
             if self._stop:
                 return False
             x, y = to_absolute(point, grabber.monitors(), monitor)
+            time.sleep(BET_CLICK_DELAY)
+            if self._stop:
+                return False
             click_point(x, y, bool(self.store.get("click_restore_cursor", True)))
             return True
         except Exception as exc:
