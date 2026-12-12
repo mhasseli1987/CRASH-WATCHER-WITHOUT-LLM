@@ -76,7 +76,7 @@
     "red": 2.0,
     "yellow": 10.0
   },
-  "cashout_target": 1.9,
+  "risk_level": "HIGH",
   "forecast": {
     "enabled": false,
     "model": "qwen3:1.7b",

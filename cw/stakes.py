@@ -1,17 +1,22 @@
-"""Exact stake progression after a confirmed personal-bet outcome."""
-from decimal import Decimal, ROUND_HALF_UP, localcontext
+"""Exact stake and cash-out progressions after confirmed outcomes."""
+from decimal import Decimal, localcontext
 
 
 class StakeProgression:
-    CASHOUT_TARGETS = (1.90, 1.70, 1.60, 1.40)
+    CASHOUT_TARGETS_BY_RISK = {
+        "HIGH": (1.90, 1.70, 1.60, 1.40),
+        "LOW": (1.60, 1.50, 1.40, 1.30),
+    }
+    CASHOUT_TARGETS = CASHOUT_TARGETS_BY_RISK["HIGH"]
 
-    def __init__(self, base, max_doublings=None, cashout_start=1.9):
+    def __init__(self, base, max_doublings=None, risk_level="HIGH"):
         self.base = Decimal(str(base))
         if not self.base.is_finite() or self.base <= 0:
             raise ValueError('مبلغ پایه باید مثبت باشد')
-        self.cashout_start = Decimal(str(cashout_start))
-        if not self.cashout_start.is_finite() or self.cashout_start <= 1:
-            raise ValueError('ضریب شروع کش‌اوت باید بیشتر از ۱ باشد')
+        self.risk_level = str(risk_level).strip().upper()
+        if self.risk_level not in self.CASHOUT_TARGETS_BY_RISK:
+            self.risk_level = "HIGH"
+        self.CASHOUT_TARGETS = self.CASHOUT_TARGETS_BY_RISK[self.risk_level]
         self.max_doublings = (len(self.CASHOUT_TARGETS) - 1 if max_doublings is None
                               else max(0, int(max_doublings)))
         self.losses = 0
@@ -28,25 +33,11 @@ class StakeProgression:
 
     @property
     def cashout_target(self):
-        return self.cashout_targets[min(self.losses, len(self.CASHOUT_TARGETS) - 1)]
+        return self.CASHOUT_TARGETS[min(self.losses, len(self.CASHOUT_TARGETS) - 1)]
 
     @property
     def cashout_targets(self):
-        start = self.cashout_start
-        targets = [float(start)]
-        low_drops = (Decimal('.1'), Decimal('.2'), Decimal('.3'))
-        high_drops = (Decimal('.2'), Decimal('.3'), Decimal('.5'))
-        if start >= Decimal('1.5'):
-            ratio = (start - Decimal('1.5')) / Decimal('.4')
-        else:
-            ratio = (start - Decimal('1.01')) / Decimal('.49')
-        for low, high in zip(low_drops, high_drops):
-            drop = (low + (high - low) * ratio if start >= Decimal('1.5')
-                    else low * ratio)
-            drop = drop.quantize(Decimal('.1'), rounding=ROUND_HALF_UP)
-            target = (start - drop).quantize(Decimal('.1'), rounding=ROUND_HALF_UP)
-            targets.append(float(max(Decimal('1.01'), target)))
-        return tuple(targets)
+        return self.CASHOUT_TARGETS
 
     def prepare_color(self, color):
         """Use the base stake for yellow; retain progression for other colors."""

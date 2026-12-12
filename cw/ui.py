@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSpinBox,
     QDoubleSpinBox,
+    QComboBox,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
@@ -437,8 +438,19 @@ class MainWindow(QWidget):
         self.play_spin = make_spin_row("تعداد دست در هر چرخه", "play_count", 1, 500, 0, 1)
         self.stop_loss_spin = make_spin_row("حدضرر (۰ = بی‌اثر)", "stop_loss", 0, 1000000, 8, 0.1)
         self.take_profit_spin = make_spin_row("حد سود (۰ = بی‌اثر)", "take_profit", 0, 1000000, 8, 0.1)
-        self.cashout_spin = make_spin_row("ضریب شروع Auto Cash Out", "cashout_target", 1.01, 100, 2, 0.05)
-        self.cashout_spin.valueChanged.connect(self._update_cashout_hint)
+        risk_row = QHBoxLayout()
+        risk_row.setSpacing(8)
+        risk_label = QLabel("RISK")
+        risk_label.setObjectName("cardHint")
+        self.risk_combo = QComboBox()
+        self.risk_combo.setObjectName("riskCombo")
+        self.risk_combo.addItems(("HIGH", "LOW"))
+        risk = str(self.store.get("risk_level", "HIGH")).strip().upper()
+        self.risk_combo.setCurrentText(risk if risk in ("HIGH", "LOW") else "HIGH")
+        self.risk_combo.currentTextChanged.connect(self._on_risk_changed)
+        risk_row.addWidget(risk_label, 1)
+        risk_row.addWidget(self.risk_combo)
+        layout.addLayout(risk_row)
 
         stake_row = QHBoxLayout()
         stake_row.setSpacing(8)
@@ -516,9 +528,15 @@ class MainWindow(QWidget):
         hint = getattr(self, "cashout_rule_hint", None)
         if hint is None:
             return
-        progression = StakeProgression("1", cashout_start=self.store.get("cashout_target", 1.9))
+        risk = str(self.store.get("risk_level", "HIGH")).strip().upper()
+        progression = StakeProgression("1", risk_level=risk)
         hint.setText(" → ".join(f"{target:.2f}" for target in progression.cashout_targets)
-                     + " با باخت پیاپی")
+                     + f" با RISK {progression.risk_level}")
+
+    def _on_risk_changed(self, risk: str) -> None:
+        self.store.set("risk_level", risk)
+        self.store.save()
+        self._update_cashout_hint()
 
     def _on_rule_toggled(self, key: str, on: bool) -> None:
         self.store.set_enabled(self.mode, key, on)

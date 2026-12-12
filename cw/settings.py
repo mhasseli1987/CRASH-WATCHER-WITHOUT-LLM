@@ -40,7 +40,7 @@ DEFAULTS = {
     "take_profit": 0,
     "bot_mode": "turnbal",
     "thresholds": {"red": 2.0, "yellow": 10.0},
-    "cashout_target": 1.9,
+    "risk_level": "HIGH",
     # پیش‌بینی ۵ ضریب بعدی با Ollama محلی؛ کلیک بدون انتظار برای BANG.
     "forecast": {
         "enabled": False,
