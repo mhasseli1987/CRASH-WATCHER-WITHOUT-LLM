@@ -28,11 +28,25 @@ class StakeProgression:
 
     @property
     def cashout_target(self):
-        index = min(self.losses, len(self.CASHOUT_TARGETS) - 1)
-        default_target = Decimal(str(self.CASHOUT_TARGETS[index]))
-        scale = (self.cashout_start - Decimal('1')) / Decimal('.9')
-        target = Decimal('1') + (default_target - Decimal('1.9')) * scale
-        return float(target.quantize(Decimal('.1'), rounding=ROUND_HALF_UP))
+        return self.cashout_targets[min(self.losses, len(self.CASHOUT_TARGETS) - 1)]
+
+    @property
+    def cashout_targets(self):
+        start = self.cashout_start
+        targets = [float(start)]
+        low_drops = (Decimal('.1'), Decimal('.2'), Decimal('.3'))
+        high_drops = (Decimal('.2'), Decimal('.3'), Decimal('.5'))
+        if start >= Decimal('1.5'):
+            ratio = (start - Decimal('1.5')) / Decimal('.4')
+        else:
+            ratio = (start - Decimal('1.01')) / Decimal('.49')
+        for low, high in zip(low_drops, high_drops):
+            drop = (low + (high - low) * ratio if start >= Decimal('1.5')
+                    else low * ratio)
+            drop = drop.quantize(Decimal('.1'), rounding=ROUND_HALF_UP)
+            target = (start - drop).quantize(Decimal('.1'), rounding=ROUND_HALF_UP)
+            targets.append(float(max(Decimal('1.01'), target)))
+        return tuple(targets)
 
     def prepare_color(self, color):
         """Use the base stake for yellow; retain progression for other colors."""

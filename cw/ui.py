@@ -27,6 +27,7 @@ from .ocr import Reader, parse_multiplier
 from .picker import RegionPicker
 from .rules import RULES
 from .settings import ROOT, Store
+from .stakes import StakeProgression
 from .window import capture_game_window, place_game_window
 
 CAL_DIR = ROOT / "calibration"
@@ -98,6 +99,7 @@ class RuleRow(QWidget):
         title = QLabel(rule.title)
         title.setObjectName("ruleName")
         hint = QLabel(rule.hint)
+        self.hint = hint
         hint.setObjectName("ruleHint")
         text = QVBoxLayout()
         text.setSpacing(2)
@@ -436,6 +438,7 @@ class MainWindow(QWidget):
         self.stop_loss_spin = make_spin_row("حدضرر (۰ = بی‌اثر)", "stop_loss", 0, 1000000, 8, 0.1)
         self.take_profit_spin = make_spin_row("حد سود (۰ = بی‌اثر)", "take_profit", 0, 1000000, 8, 0.1)
         self.cashout_spin = make_spin_row("ضریب شروع Auto Cash Out", "cashout_target", 1.01, 100, 2, 0.05)
+        self.cashout_spin.valueChanged.connect(self._update_cashout_hint)
 
         stake_row = QHBoxLayout()
         stake_row.setSpacing(8)
@@ -501,10 +504,21 @@ class MainWindow(QWidget):
                 widget.deleteLater()
         for index, rule in enumerate(RULES[self.mode], start=1):
             row = RuleRow(index, rule, self.store.enabled(self.mode, rule.key))
+            if rule.key == "cashout":
+                self.cashout_rule_hint = row.hint
+                self._update_cashout_hint()
             row.toggled.connect(self._on_rule_toggled)
             self.rules_layout.addWidget(row)
         self.rules_layout.addStretch(1)
         self.mode_title.setText("TURNBAL" if self.mode == "turnbal" else "CLASSIC")
+
+    def _update_cashout_hint(self, *_args) -> None:
+        hint = getattr(self, "cashout_rule_hint", None)
+        if hint is None:
+            return
+        progression = StakeProgression("1", cashout_start=self.store.get("cashout_target", 1.9))
+        hint.setText(" → ".join(f"{target:.2f}" for target in progression.cashout_targets)
+                     + " با باخت پیاپی")
 
     def _on_rule_toggled(self, key: str, on: bool) -> None:
         self.store.set_enabled(self.mode, key, on)
