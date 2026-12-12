@@ -741,7 +741,11 @@ class Engine(QThread):
                     'مبلغ پایه از ورودی سایت تأیید نشد؛ مبلغ پایه را در تنظیمات وارد کنید')
             self.store.set(f'base_stakes.{self.mode}', str(base))
             self.store.save()
-        stakes = StakeProgression(base, max_doublings=4 if self.mode == 'turnbal' else None)
+        stakes = StakeProgression(
+            base,
+            max_doublings=4 if self.mode == 'turnbal' else None,
+            cashout_start=self.store.get('cashout_target', 1.9),
+        )
         self._record('base_stake', amount=str(stakes.base))
         return stakes
 

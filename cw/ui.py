@@ -435,6 +435,7 @@ class MainWindow(QWidget):
         self.play_spin = make_spin_row("تعداد دست در هر چرخه", "play_count", 1, 500, 0, 1)
         self.stop_loss_spin = make_spin_row("حدضرر (۰ = بی‌اثر)", "stop_loss", 0, 1000000, 8, 0.1)
         self.take_profit_spin = make_spin_row("حد سود (۰ = بی‌اثر)", "take_profit", 0, 1000000, 8, 0.1)
+        self.cashout_spin = make_spin_row("ضریب شروع Auto Cash Out", "cashout_target", 1.01, 100, 2, 0.05)
 
         stake_row = QHBoxLayout()
         stake_row.setSpacing(8)
