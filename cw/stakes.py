@@ -4,8 +4,8 @@ from decimal import Decimal, localcontext
 
 class StakeProgression:
     CASHOUT_TARGETS_BY_RISK = {
-        "HIGH": (1.90, 1.70, 1.60, 1.40),
-        "LOW": (1.60, 1.50, 1.40, 1.30),
+        "HIGH": (1.90, 1.70, 1.60, 1.40, 1.35, 1.25),
+        "LOW": (1.60, 1.50, 1.40, 1.30, 1.35, 1.25),
     }
     CASHOUT_TARGETS = CASHOUT_TARGETS_BY_RISK["HIGH"]
 
@@ -30,6 +30,11 @@ class StakeProgression:
     @property
     def at_limit(self):
         return self.losses >= self.max_doublings
+
+    @property
+    def remaining_rounds(self):
+        """Bets still needed to finish the ladder (0 when it is at base)."""
+        return self.max_doublings - self.losses + 1 if self.losses > 0 else 0
 
     @property
     def cashout_target(self):

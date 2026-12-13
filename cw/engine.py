@@ -743,7 +743,7 @@ class Engine(QThread):
             self.store.save()
         stakes = StakeProgression(
             base,
-            max_doublings=3 if self.mode == 'turnbal' else None,
+            max_doublings=None,
             risk_level=self.store.get('risk_level', 'HIGH'),
         )
         self._record('base_stake', amount=str(stakes.base))
@@ -1125,7 +1125,14 @@ class Engine(QThread):
             if active and confirmed is not None:
                 bet_stake = stakes.amount
                 next_amount = stakes.settle(confirmed)
-                batch.completed += 1
+                if confirmed == 'win' and batch.play_count > play_count:
+                    # A win settles the extended losing ladder: go back to the
+                    # normal routine now, with the configured observation and
+                    # round counts, instead of using up the extension.
+                    batch.play_count = play_count
+                    batch.completed = play_count
+                else:
+                    batch.completed += 1
                 active = False
                 entry_prepared = False
                 self._pending_entry = None
@@ -1158,6 +1165,20 @@ class Engine(QThread):
                     return
                 entry_staged = False
                 if batch.done:
+                    remaining = stakes.remaining_rounds
+                    if remaining:
+                        # A losing ladder must always walk all six rungs, even
+                        # when that pushes the cycle past its configured round
+                        # count. The plan is extended, not restarted.
+                        template = batch.plan[-1] if batch.plan else Decision(
+                            'ادامهٔ پله', 'green', stakes.cashout_target)
+                        batch.play_count = batch.completed + remaining
+                        batch.plan = batch.plan + (template,) * remaining
+                        self._record('ladder_extended', cycle=cycle,
+                                     losses=stakes.losses, extra=remaining,
+                                     rounds=batch.play_count)
+                        self._say(f'ادامهٔ پله تا تسویه؛ {remaining} دست دیگر')
+                        continue
                     self._record('batch_finished', cycle=cycle, rounds_observed=play_count)
                     if track_rounds:
                         # Keep a rolling observation window during play.
@@ -1191,7 +1212,7 @@ class Engine(QThread):
                 if raw_colors:
                     safe_colors = reduce_yellow_risk(raw_colors)
                     fallback = next((c for c in safe_colors if c in ('red', 'green')), 'green')
-                    safe_colors = (safe_colors + [fallback] * play_count)[:play_count]
+                    safe_colors = (safe_colors + [fallback] * batch.play_count)[:batch.play_count]
                     target = batch.plan[0].target
                     prefix = batch.plan[:batch.completed]
                     remaining = tuple(Decision('پیشنهاد Ollama', color, target)
