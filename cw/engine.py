@@ -744,6 +744,7 @@ class Engine(QThread):
         stakes = StakeProgression(
             base,
             max_doublings=None,
+            mode=self.mode,
             risk_level=self.store.get('risk_level', 'HIGH'),
         )
         self._record('base_stake', amount=str(stakes.base))
@@ -1096,8 +1097,7 @@ class Engine(QThread):
                         self.history_seen.emit(list(batch.samples if not batch.plan else pairs))
                         for value, color in fresh:
                             self.round_result.emit(value, color)
-                    risk_stakes = StakeProgression("1", risk_level=self.store.get('risk_level', 'HIGH'))
-                    batch.prepare(self.mode, self._enabled, risk_stakes.cashout_target)
+                    batch.prepare(self.mode, self._enabled, stakes.cashout_target)
                     if track_rounds and batch.plan:
                         round_row = tuple(v for v, _ in pairs)
                         pending_row = None
@@ -1186,8 +1186,7 @@ class Engine(QThread):
                         live_samples.clear()
                         batch.completed = 0
                         batch.plan = ()
-                        risk_stakes = StakeProgression("1", risk_level=self.store.get('risk_level', 'HIGH'))
-                        batch.prepare(self.mode, self._enabled, risk_stakes.cashout_target)
+                        batch.prepare(self.mode, self._enabled, stakes.cashout_target)
                         self.color_forecaster.request([color for _, color in batch.samples])
                         self.history_seen.emit(list(batch.samples))
                         cycle += 1

@@ -479,6 +479,33 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(settled[0]['next_stake'], '8')
         self.assertEqual(stakes.amount, Decimal(8))
 
+    def test_classic_random_start_and_single_recovery(self):
+        for start in (1.25, 1.35, 1.40, 1.43):
+            for result in ('win', 'loss'):
+                with patch('cw.stakes.choice', side_effect=[start, 1.35, 1.43]) as pick:
+                    stakes = StakeProgression('1', risk_level='VERY LOW')
+                    pick.assert_called_once_with((1.25, 1.35, 1.40, 1.43))
+                    self.assertEqual((stakes.amount, stakes.cashout_target), (1, start))
+                    self.assertEqual(stakes.cashout_target, start)
+                    self.assertEqual(stakes.settle('loss'), 4)
+                    self.assertEqual(stakes.cashout_target, 1.30)
+                    self.assertEqual(pick.call_count, 1)
+                    self.assertEqual(stakes.settle(result), 1)
+                    self.assertEqual(stakes.cashout_target, 1.35)
+                    self.assertEqual(stakes.settle('win'), 1)
+                    self.assertEqual(stakes.cashout_target, 1.43)
+
+    def test_single_recovery(self):
+        for result in ('win', 'loss'):
+            for base, recovery in [('3', '10'), ('0.5', '1.67'), ('0.00000001', '0.00000004')]:
+                stakes = StakeProgression(base, risk_level='VERY LOW', mode='turnbal')
+                self.assertEqual(stakes.settle('loss'), Decimal(recovery))
+                self.assertEqual(stakes.prepare_color('yellow'), Decimal(recovery))
+                self.assertEqual(stakes.cashout_target, 1.30)
+                self.assertEqual(stakes.remaining_rounds, 1)
+                self.assertEqual(stakes.settle(result), Decimal(base))
+                self.assertEqual(stakes.cashout_target, 1.40)
+
     def test_sixth_loss_resets_the_stake_after_five_doubles(self):
         stakes = StakeProgression('2')
         self.assertEqual(stakes.amount, Decimal(2))
