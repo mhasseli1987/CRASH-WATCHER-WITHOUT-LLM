@@ -14,6 +14,39 @@ MIN_AREA = 15
 ALIAS = {"red": "red", "orange": "red", "yellow": "yellow", "green": "green"}
 
 
+def card_shift(previous, current) -> int:
+    """چند کارت تازه به سمت راست اضافه شده است؛ ۰ یعنی هم‌پوشانی پیدا نشد.
+
+    وقتی خواندن چارت چند ثانیه شکست می‌خورد، پنجرهٔ شش‌تایی چند دور جلو
+    می‌رود. این تابع هم‌پوشانی را پیدا می‌کند تا ربات به‌جای توقف، خودش را
+    همگام کند. یک مقدارِ اشتباهِ OCR در رقم‌های هم‌پوشان نباید کل تشخیص را
+    از کار بیندازد؛ برای همین یک خطای تکی در هم‌پوشانی‌های بلند نادیده گرفته
+    می‌شود.
+    """
+    previous = [float(value) for value in previous or ()]
+    current = [float(value) for value in current or ()]
+    if not previous or not current:
+        return 0
+    best = None
+    for offset in range(1, len(previous)):
+        overlap = min(len(previous) - offset, len(current))
+        if overlap < 2:
+            continue
+        left = previous[offset:offset + overlap]
+        right = current[:overlap]
+        mismatches = sum(abs(a - b) > 0.011 for a, b in zip(left, right))
+        matches = overlap - mismatches
+        if mismatches == 0:
+            score = (matches, 0, -offset)
+        elif mismatches == 1 and overlap >= 3:
+            score = (matches, -1, -offset)
+        else:
+            continue
+        if best is None or score > best[0]:
+            best = (score, offset)
+    return best[1] if best else 0
+
+
 def same(a, b) -> bool:
     """فقط مقدار ضریب را مقایسه می‌کند (تشخیص رنگ ممکن است کمی فرق کند)."""
     return abs(float(a[0]) - float(b[0])) <= 0.011

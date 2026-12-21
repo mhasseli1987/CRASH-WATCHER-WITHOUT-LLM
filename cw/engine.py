@@ -14,7 +14,7 @@ from PySide6.QtCore import QThread, Signal
 
 from .batch import Batch
 from .capture import Grabber, monitor_local, to_absolute
-from .charts import sync_history, colors_in_cells
+from .charts import sync_history, colors_in_cells, card_shift
 from .clicker import click_point, focus_game_window, scroll_up, set_numeric_value
 from .window import capture_game_window, place_game_window
 from .forecast import Forecaster
@@ -943,16 +943,33 @@ class Engine(QThread):
                     row.reverse()
                 signature = tuple(v for v, _ in row)
                 if signature and signature != round_row and signature == pending_row:
-                    if signature[:-1] == round_row[1:]:
+                    steps = card_shift(round_row or (), signature) if round_row else 0
+                    if steps:
+                        end_time = time.monotonic()
+                        live_samples.extend(row[-steps:])
+                        live_samples = live_samples[-observe_count:]
+                        self.round_result.emit(*row[-1])
+                        self._record('turnbal_round_end', cycle=cycle, color=row[-1][1],
+                                     new_cards=steps)
+                        if steps > 1:
+                            # The chart was unreadable for a while and several
+                            # rounds finished meanwhile; resync instead of
+                            # stopping the session.
+                            self._record('history_resync', cycle=cycle, new_cards=steps)
+                            self._say(f'{steps} نتیجهٔ تازه یک‌جا خوانده شد؛ ادامه می‌دهیم')
+                    elif active:
+                        # The stable row has no usable overlap with the old
+                        # row (fast rounds or an OCR miss). Do not park the
+                        # session: resync to the newest card and let the
+                        # wallet delta prove the outcome of this bet.
                         end_time = time.monotonic()
                         live_samples.append(row[-1])
                         live_samples = live_samples[-observe_count:]
                         self.round_result.emit(*row[-1])
-                        self._record('turnbal_round_end', cycle=cycle, color=row[-1][1])
-                    elif active:
-                        self._exit_reason = 'history_gap'
-                        self._say('ترتیب نتایج مشخص نیست؛ برای جلوگیری از کلیک تکراری متوقف شد')
-                        return
+                        self._record('turnbal_round_end', cycle=cycle,
+                                     color=row[-1][1], new_cards=0)
+                        self._record('history_resync_unknown', cycle=cycle)
+                        self._say('نتیجه‌های تازه خوانده شد؛ ادامه می‌دهیم')
                     round_row = signature
                 pending_row = signature
                 if end_time is None:

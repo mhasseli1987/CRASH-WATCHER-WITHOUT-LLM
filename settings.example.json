@@ -76,7 +76,7 @@
     "red": 2.0,
     "yellow": 10.0
   },
-  "risk_level": "HIGH",
+  "risk_level": "VERY LOW",
   "forecast": {
     "enabled": false,
     "model": "qwen3:1.7b",
@@ -85,7 +85,8 @@
     "timeout": 20
   },
   "base_stakes": {
-    "classic": "2"
+    "classic": "1",
+    "turnbal": "0.5"
   },
   "mode_regions": {
     "classic": {
