@@ -529,10 +529,6 @@ class MainWindow(QWidget):
         if hint is None:
             return
         risk = str(self.store.get("risk_level", "HIGH")).strip().upper()
-        if risk == "VERY LOW" and self.mode == "classic":
-            starts = " / ".join(f"{value:.2f}" for value in StakeProgression.START_TARGETS)
-            hint.setText(f"شروع تصادفی {starts} | پس از باخت 1.30")
-            return
         progression = StakeProgression("1", risk_level=risk, mode=self.mode)
         hint.setText(" → ".join(f"{target:.2f}" for target in progression.cashout_targets)
                      + f" با RISK {progression.risk_level}")

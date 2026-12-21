@@ -479,21 +479,16 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(settled[0]['next_stake'], '8')
         self.assertEqual(stakes.amount, Decimal(8))
 
-    def test_classic_random_start_and_single_recovery(self):
-        for start in (1.25, 1.35, 1.40, 1.43):
-            for result in ('win', 'loss'):
-                with patch('cw.stakes.choice', side_effect=[start, 1.35, 1.43]) as pick:
-                    stakes = StakeProgression('1', risk_level='VERY LOW')
-                    pick.assert_called_once_with((1.25, 1.35, 1.40, 1.43))
-                    self.assertEqual((stakes.amount, stakes.cashout_target), (1, start))
-                    self.assertEqual(stakes.cashout_target, start)
-                    self.assertEqual(stakes.settle('loss'), 4)
-                    self.assertEqual(stakes.cashout_target, 1.30)
-                    self.assertEqual(pick.call_count, 1)
-                    self.assertEqual(stakes.settle(result), 1)
-                    self.assertEqual(stakes.cashout_target, 1.35)
-                    self.assertEqual(stakes.settle('win'), 1)
-                    self.assertEqual(stakes.cashout_target, 1.43)
+    def test_classic_fixed_start_and_single_recovery(self):
+        for result in ('win', 'loss'):
+            stakes = StakeProgression('1', risk_level='VERY LOW')
+            self.assertEqual((stakes.amount, stakes.cashout_target), (1, 1.25))
+            self.assertEqual(stakes.settle('loss'), 4)
+            self.assertEqual(stakes.cashout_target, 1.30)
+            self.assertEqual(stakes.settle(result), 1)
+            self.assertEqual(stakes.cashout_target, 1.25)
+            self.assertEqual(stakes.settle('win'), 1)
+            self.assertEqual(stakes.cashout_target, 1.25)
 
     def test_single_recovery(self):
         for result in ('win', 'loss'):

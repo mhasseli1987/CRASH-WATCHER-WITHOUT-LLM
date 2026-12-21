@@ -920,6 +920,7 @@ class Engine(QThread):
         candidate = None
         stable = 0
         last_progress = -1
+        history_since = time.monotonic()
         entry_staged = False
         entry_prepared = False
         baseline = None
@@ -1136,6 +1137,7 @@ class Engine(QThread):
                         self._forecast_measured = False
                         self.message.emit('پیش‌بینی ۵ ضریب بعدی با Ollama…')
                     if not batch.plan and len(batch.samples) != last_progress:
+                        history_since = time.monotonic()
                         last_progress = len(batch.samples)
                         self.message.emit(f'چرخه {cycle} — مشاهده {last_progress} از {observe_count}')
 
@@ -1213,6 +1215,7 @@ class Engine(QThread):
                     self._chart_image = None
                     cycle += 1
                     last_progress = -1
+                    history_since = time.monotonic()
                     self.message.emit(f'چرخه {cycle} — جمع‌آوری {observe_count} نتیجهٔ تازه')
                     continue
 
@@ -1362,8 +1365,14 @@ class Engine(QThread):
                 elif self.store.get('screen_result_auto'):
                     self.reading.emit(0, 'searching')
             if not batch.next:
-                self._waiting('collecting_history', f'جمع‌آوری تاریخچه: {len(batch.samples)} از {observe_count}',
-                              samples=len(batch.samples))
+                elapsed = int(time.monotonic() - history_since)
+                state = 'unreadable' if not candidate else 'checking' if stable < 2 else 'waiting'
+                label = {'unreadable': 'تاریخچه خوانده نشد؛ صفحه را بررسی کنید',
+                         'checking': 'تأیید تاریخچه', 'waiting': 'منتظر نتیجهٔ جدید'}[state]
+                self._waiting('collecting_history',
+                              f'{len(batch.samples)} از {observe_count} — {label} — {elapsed} ثانیه',
+                              samples=len(batch.samples), history_state=state, elapsed=elapsed,
+                              latest=candidate[-1][0] if candidate else None)
             elif classic_button and not button_open:
                 self._waiting("waiting_bet_button", "منتظر نمایش دکمهٔ فعال Bet")
             elif not classic_button and state != 'bang' and not (track_rounds and entry_prepared):

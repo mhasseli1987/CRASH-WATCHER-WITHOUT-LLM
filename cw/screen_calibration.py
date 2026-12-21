@@ -63,6 +63,10 @@ def read_history(image, count, reader):
         enlarged = cv2.resize(card, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
         value = parse_multiplier(reader.read_line(enlarged))
         if value is None:
+            # Retry a missed card without discarding the other five.
+            retry = cv2.resize(card, None, fx=4, fy=4, interpolation=cv2.INTER_LINEAR)
+            value = parse_multiplier(reader.read_line(retry))
+        if value is None:
             return []
         result.append(value)
     return result

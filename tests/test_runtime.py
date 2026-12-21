@@ -295,6 +295,10 @@ class RuntimeTests(unittest.TestCase):
             samples = ['2.46x', '1.25x', '9.30x', '1.54x', '14.78x', '1.15x']
             reader = SimpleNamespace(read_line=Mock(side_effect=samples))
             self.assertEqual(read_history(image, 6, reader), [2.46, 1.25, 9.3, 1.54, 14.78, 1.15])
+            reader.read_line.side_effect = ['', *samples]
+            self.assertEqual(read_history(image, 6, reader), [2.46, 1.25, 9.3, 1.54, 14.78, 1.15])
+            reader.read_line.side_effect = ['', '']
+            self.assertEqual(read_history(image, 6, reader), [])
 
     def test_auto_result_rejects_multipliers_with_a_missing_decimal_separator(self):
         image = np.zeros((200, 400, 3), dtype=np.uint8)
