@@ -1,5 +1,44 @@
 """Exact stake and cash-out progressions after confirmed outcomes."""
-from decimal import Decimal, ROUND_CEILING, localcontext
+from decimal import Decimal, InvalidOperation, ROUND_CEILING, localcontext
+
+# Classic can walk up to four stages: base stake + three recovery amounts.
+DEFAULT_CLASSIC_CASHOUT_STAGES = (1.25, 1.30, 1.35, 1.40)
+DEFAULT_CLASSIC_RECOVERY_STAKES = ("6", "8")
+
+
+def _positive_decimal(value, minimum=Decimal("0")):
+    try:
+        number = Decimal(str(value).strip())
+    except (InvalidOperation, ValueError, AttributeError):
+        return None
+    if not number.is_finite() or number <= minimum:
+        return None
+    return number
+
+
+def parse_recovery_stakes(values, limit=3):
+    """Positive absolute recovery stakes, in order, at most ``limit`` items."""
+    parsed = []
+    for value in values or ():
+        number = _positive_decimal(value)
+        if number is not None:
+            parsed.append(number)
+    return tuple(parsed[:limit])
+
+
+def parse_cashout_targets(values, limit=4):
+    """Cash-out multipliers above 1.0; padded to ``limit`` with the last value."""
+    parsed = []
+    for value in values or ():
+        number = _positive_decimal(value, minimum=Decimal("1"))
+        if number is not None:
+            parsed.append(float(number))
+    if not parsed:
+        return None
+    parsed = parsed[:limit]
+    while len(parsed) < limit:
+        parsed.append(parsed[-1] if parsed else DEFAULT_CLASSIC_CASHOUT_STAGES[len(parsed)])
+    return tuple(parsed)
 
 
 class StakeProgression:
@@ -10,7 +49,8 @@ class StakeProgression:
     }
     CASHOUT_TARGETS = CASHOUT_TARGETS_BY_RISK["HIGH"]
 
-    def __init__(self, base, max_doublings=None, risk_level="HIGH", mode="classic"):
+    def __init__(self, base, max_doublings=None, risk_level="HIGH", mode="classic",
+                 cashout_targets=None, recovery_stakes=None):
         self.base = Decimal(str(base))
         if not self.base.is_finite() or self.base <= 0:
             raise ValueError('مبلغ پایه باید مثبت باشد')
@@ -23,12 +63,29 @@ class StakeProgression:
         if self.risk_level == "VERY LOW":
             self.max_doublings = min(1, self.max_doublings)
         self.classic_recovery = mode == "classic" and self.risk_level == "VERY LOW"
-        if self.classic_recovery:
+        self._stage_amounts = None
+
+        custom_recovery = parse_recovery_stakes(recovery_stakes) if mode == "classic" else ()
+        if custom_recovery:
+            # Configurable classic ladder, e.g. base 3 -> 6 -> 8 -> back to base.
+            self._stage_amounts = (self.base,) + custom_recovery
+            self.max_doublings = len(custom_recovery)
+            targets = parse_cashout_targets(cashout_targets)
+            if targets is None:
+                targets = parse_cashout_targets(
+                    self.CASHOUT_TARGETS_BY_RISK["VERY LOW"] + (1.35, 1.40))
+            required = len(self._stage_amounts)
+            if len(targets) < required:
+                targets = tuple(targets) + (targets[-1],) * (required - len(targets))
+            self.CASHOUT_TARGETS = targets
+        elif self.classic_recovery:
             self.CASHOUT_TARGETS = (1.25, 1.30)
         self.reset()
 
     @property
     def amount(self):
+        if self._stage_amounts is not None:
+            return self._stage_amounts[min(self.losses, len(self._stage_amounts) - 1)]
         with localcontext() as context:
             context.prec = max(28, len(self.base.as_tuple().digits) + self.losses + 2)
             if self.risk_level == "VERY LOW" and self.losses:

@@ -746,6 +746,10 @@ class Engine(QThread):
             max_doublings=None,
             mode=self.mode,
             risk_level=self.store.get('risk_level', 'HIGH'),
+            cashout_targets=(self.store.get('classic_cashout_stages')
+                             if self.mode == 'classic' else None),
+            recovery_stakes=(self.store.get('classic_recovery_stakes')
+                             if self.mode == 'classic' else None),
         )
         self._record('base_stake', amount=str(stakes.base))
         return stakes

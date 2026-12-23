@@ -490,6 +490,35 @@ class BatchTests(unittest.TestCase):
             self.assertEqual(stakes.settle('win'), 1)
             self.assertEqual(stakes.cashout_target, 1.25)
 
+    def test_classic_custom_ladder_3_6_8_resets_after_second_recovery(self):
+        targets = [1.25, 1.30, 1.35, 1.40]
+        for final_result in ('win', 'loss'):
+            stakes = StakeProgression(
+                '3', risk_level='VERY LOW', mode='classic',
+                cashout_targets=targets, recovery_stakes=['6', '8'])
+            self.assertEqual((stakes.amount, stakes.cashout_target), (3, 1.25))
+            self.assertEqual((stakes.settle('loss'), stakes.cashout_target), (6, 1.30))
+            self.assertEqual((stakes.settle('loss'), stakes.cashout_target), (8, 1.35))
+            self.assertEqual((stakes.settle(final_result), stakes.cashout_target), (3, 1.25))
+            self.assertEqual((stakes.settle('win'), stakes.cashout_target), (3, 1.25))
+
+    def test_classic_custom_ladder_win_earlier_returns_to_base(self):
+        stakes = StakeProgression(
+            '3', risk_level='VERY LOW', mode='classic',
+            cashout_targets=['1.25', '1.30', '1.40', '1.50'],
+            recovery_stakes=['6', '8'])
+        self.assertEqual((stakes.settle('loss'), stakes.cashout_target), (6, 1.30))
+        self.assertEqual((stakes.settle('win'), stakes.cashout_target), (3, 1.25))
+
+    def test_custom_ladder_supports_third_recovery_and_fourth_stage(self):
+        stakes = StakeProgression(
+            '3', risk_level='VERY LOW', mode='classic',
+            cashout_targets=[1.25, 1.30, 1.40, 1.60],
+            recovery_stakes=['6', '8', '10'])
+        amounts = [stakes.settle('loss') for _ in range(4)]
+        self.assertEqual(amounts, [6, 8, 10, 3])
+        self.assertEqual(stakes.cashout_target, 1.25)
+
     def test_single_recovery(self):
         for result in ('win', 'loss'):
             for base, recovery in [('3', '10'), ('0.5', '1.67'), ('0.00000001', '0.00000004')]:

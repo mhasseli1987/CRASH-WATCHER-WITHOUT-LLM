@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QScrollArea,
     QSpinBox,
     QDoubleSpinBox,
@@ -465,7 +466,124 @@ class MainWindow(QWidget):
         stake_row.addWidget(stake_label, 1)
         stake_row.addWidget(self.stake_spin)
         layout.addLayout(stake_row)
+
+        classic_title = QLabel("پله‌های کلاسیک (۴ مرحله)")
+        classic_title.setObjectName("cardTitle")
+        layout.addWidget(classic_title)
+
+        cashout_hint = QLabel("ضریب کش‌اوت مرحلهٔ ۱ تا ۴ (مرحلهٔ ۱ = مبلغ پایه)")
+        cashout_hint.setObjectName("cardHint")
+        layout.addWidget(cashout_hint)
+        cashout_row = QHBoxLayout()
+        cashout_row.setSpacing(6)
+        self.classic_cashout_spins = []
+        for index, value in enumerate(self._classic_stage_values()):
+            spin = QDoubleSpinBox()
+            spin.setDecimals(2)
+            spin.setRange(1.01, 1000.0)
+            spin.setSingleStep(0.05)
+            spin.setValue(value)
+            spin.setToolTip(f"ضریب کش‌اوت مرحلهٔ {index + 1}")
+            spin.valueChanged.connect(self._on_classic_cashout_changed)
+            cashout_row.addWidget(spin, 1)
+            self.classic_cashout_spins.append(spin)
+        layout.addLayout(cashout_row)
+
+        recovery_label = QLabel("مبالغ پله‌های جبرانی (دوبل) — با کاما جدا کنید")
+        recovery_label.setObjectName("cardHint")
+        layout.addWidget(recovery_label)
+        self.classic_recovery_edit = QLineEdit(", ".join(self._classic_recovery_values()))
+        self.classic_recovery_edit.setPlaceholderText("مثلاً 6, 8 (حداکثر ۳ مبلغ = ۴ مرحله)")
+        self.classic_recovery_edit.editingFinished.connect(self._on_classic_recovery_changed)
+        layout.addWidget(self.classic_recovery_edit)
+        self.classic_ladder_hint = QLabel("")
+        self.classic_ladder_hint.setObjectName("cardHint")
+        self.classic_ladder_hint.setWordWrap(True)
+        layout.addWidget(self.classic_ladder_hint)
+        self._update_classic_ladder_hint()
         return card
+
+    def _classic_stage_values(self) -> list[float]:
+        defaults = [1.25, 1.30, 1.35, 1.40]
+        values = self.store.get("classic_cashout_stages")
+        parsed = []
+        if isinstance(values, (list, tuple)):
+            for value in values:
+                try:
+                    number = float(value)
+                except (TypeError, ValueError):
+                    continue
+                if number > 1.0:
+                    parsed.append(number)
+        while len(parsed) < 4:
+            parsed.append(defaults[len(parsed)])
+        return parsed[:4]
+
+    def _classic_recovery_values(self) -> list[str]:
+        raw = self.store.get("classic_recovery_stakes")
+        parsed = []
+        if isinstance(raw, (list, tuple)):
+            for value in raw:
+                try:
+                    number = float(str(value).strip().replace("٫", "."))
+                except (TypeError, ValueError):
+                    continue
+                if number > 0:
+                    text = f"{number:.8f}".rstrip("0").rstrip(".")
+                    parsed.append(text)
+        if not parsed:
+            parsed = ["6", "8"]
+        return parsed[:3]
+
+    @staticmethod
+    def _parse_recovery_text(text: str) -> list[str]:
+        cleaned = str(text or "").replace("،", ",").replace("٫", ".").replace(";", ",")
+        parsed = []
+        for part in cleaned.split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                number = float(part)
+            except ValueError:
+                continue
+            if number <= 0:
+                continue
+            value = f"{number:.8f}".rstrip("0").rstrip(".")
+            parsed.append(value)
+        return parsed[:3]
+
+    def _update_classic_ladder_hint(self, *_args) -> None:
+        hint = getattr(self, "classic_ladder_hint", None)
+        if hint is None:
+            return
+        try:
+            base = self._base_stake_value()
+        except Exception:
+            base = 0.0
+        stages = [f"{base:g}" if base else "پایه"]
+        stages.extend(self._classic_recovery_values())
+        targets = self._classic_stage_values()
+        parts = [f"{stages[i]} @ {targets[i]:.2f}x" for i in range(len(stages))]
+        hint.setText("نردبان: " + " ← ".join(parts) + " ← برگشت به پایه با برد یا باخت")
+
+    def _on_classic_cashout_changed(self, *_args) -> None:
+        values = [round(spin.value(), 2) for spin in self.classic_cashout_spins]
+        self.store.set("classic_cashout_stages", values)
+        self.store.save()
+        self._update_classic_ladder_hint()
+        self._update_cashout_hint()
+
+    def _on_classic_recovery_changed(self) -> None:
+        values = self._parse_recovery_text(self.classic_recovery_edit.text())
+        if not values:
+            self.message.setText("مبالغ جبرانی نامعتبر است؛ مثلاً 6, 8")
+            return
+        self.store.set("classic_recovery_stakes", values)
+        self.store.save()
+        self.classic_recovery_edit.setText(", ".join(values))
+        self._update_classic_ladder_hint()
+        self._update_cashout_hint()
 
     def _start_button(self) -> QWidget:
         self.start = GlassButton("START", role="primary")
@@ -527,6 +645,11 @@ class MainWindow(QWidget):
     def _update_cashout_hint(self, *_args) -> None:
         hint = getattr(self, "cashout_rule_hint", None)
         if hint is None:
+            return
+        if self.mode == "classic":
+            targets = self._classic_stage_values()
+            hint.setText(" → ".join(f"{target:.2f}" for target in targets)
+                         + " (۴ مرحلهٔ کلاسیک)")
             return
         risk = str(self.store.get("risk_level", "HIGH")).strip().upper()
         progression = StakeProgression("1", risk_level=risk, mode=self.mode)
@@ -658,6 +781,7 @@ class MainWindow(QWidget):
             self.store.set(f"base_stakes.{self.mode}", text)
             self.message.setText(f"مبلغ پایه: {text}")
         self.store.save()
+        self._update_classic_ladder_hint()
 
     def pick_history(self) -> None:
         self._pick_region("history_region", self.history_slot, "history.png")
