@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import json
+import math
+import time
 
 import cv2
-from PySide6.QtCore import QByteArray, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QByteArray, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -212,6 +214,10 @@ class MainWindow(QWidget):
         self.store = Store()
         self.mode = self._mode_from_store()
         self.engine = None
+        self._restart_timer = QTimer(self)
+        self._restart_timer.setInterval(1000)
+        self._restart_timer.timeout.connect(self._restart_tick)
+        self._restart_at = None
         self.reader = None
         self.picker = None
         self.grabber = Grabber()
@@ -439,6 +445,10 @@ class MainWindow(QWidget):
         self.play_spin = make_spin_row("تعداد دست در هر چرخه", "play_count", 1, 500, 0, 1)
         self.stop_loss_spin = make_spin_row("حدضرر (۰ = بی‌اثر)", "stop_loss", 0, 1000000, 8, 0.1)
         self.take_profit_spin = make_spin_row("حد سود (۰ = بی‌اثر)", "take_profit", 0, 1000000, 8, 0.1)
+        hint = QLabel("با رسیدن به هر حد، ربات ۱۵ دقیقه مکث می‌کند و سپس محاسبهٔ سود و زیان را از صفر شروع می‌کند.")
+        hint.setObjectName("cardHint")
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
         risk_row = QHBoxLayout()
         risk_row.setSpacing(8)
         risk_label = QLabel("RISK")
@@ -937,6 +947,31 @@ class MainWindow(QWidget):
     def _engine_finished(self) -> None:
         if self.sender() is not self.engine:
             return
+        limit = self.engine.restart_limit
+        if limit:
+            # Keep the finished engine until expiry so STOP and the mode guards
+            # continue to work throughout the pause.
+            self._restart_at = time.monotonic() + 15 * 60
+            self.state.setText("مکث حد سود" if limit == "take_profit" else "مکث حد ضرر")
+            self._restart_timer.start()
+            self._restart_tick()
+            return
+        self._finish_run()
+
+    def _restart_tick(self) -> None:
+        if self._restart_at is None:
+            return
+        remaining = self._restart_at - time.monotonic()
+        if remaining <= 0:
+            self._finish_run()
+            self._start_run()
+            return
+        minutes, seconds = divmod(math.ceil(remaining), 60)
+        self.message.setText(f"شروع خودکار تا {minutes:02d}:{seconds:02d} · لغو با STOP")
+
+    def _finish_run(self) -> None:
+        self._restart_timer.stop()
+        self._restart_at = None
         fixed_only = self.engine.fix_only
         self.engine.deleteLater()
         self.engine = None
@@ -948,12 +983,18 @@ class MainWindow(QWidget):
         self.state.setText("آماده" if fixed_only else "پایان اجرا")
 
     def _stop_run(self) -> None:
+        if self._restart_at is not None:
+            self._finish_run()
+            self.message.setText("شروع خودکار لغو شد")
+            return
         if self.engine is not None:
             self.engine.stop()
             self.start.setEnabled(False)
             self.message.setText("در حال توقف؛ منتظر پایان خواندن تصویر")
 
     def closeEvent(self, event):  # noqa: N802
+        self._restart_timer.stop()
+        self._restart_at = None
         try:
             geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")
             self.store.set("window_geometry", geometry)

@@ -146,6 +146,12 @@ class Engine(QThread):
     def stop(self) -> None:
         self._stop = True
 
+    @property
+    def restart_limit(self):
+        if not self._stop and not self.fix_only and self._exit_reason in ('stop_loss', 'take_profit'):
+            return self._exit_reason
+        return None
+
     # ── قالب‌های کالیبراسیون ──────────────────────────────────────────────
     def _load_templates(self):
         now = time.monotonic()
