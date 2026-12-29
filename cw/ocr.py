@@ -97,6 +97,33 @@ def parse_result_multiplier(text: str):
     return value if 1.0 <= value <= 10000.0 else None
 
 
+def parse_copied_cashout(text: str):
+    """Exact Auto cash out value from copied field or page text."""
+    raw = str(text or '').strip()
+    if not raw:
+        return None
+    single = re.fullmatch(r'(\d+(?:[.,]\d+)?)', raw)
+    if single:
+        try:
+            value = float(single.group(1).replace(',', '.'))
+        except ValueError:
+            return None
+        return value if 1.0 <= value <= 10000.0 else None
+    # If Ctrl+A selected the page instead of the field, the copied text has
+    # the label, the chance percentage, then the field value on its own line.
+    match = re.search(
+        r'auto\s*cash\s*out[\s\S]{0,160}?chance\s*\d+(?:[.,]\d+)?\s*%'
+        r'[\s\S]{0,30}?(\d+(?:[.,]\d+)?)',
+        raw, re.I)
+    if not match:
+        return None
+    try:
+        value = float(match.group(1).replace(',', '.'))
+    except ValueError:
+        return None
+    return value if 1.0 <= value <= 10000.0 else None
+
+
 def parse_multipliers(text: str, limit: int = 6):
     """همهٔ ضریب‌های نمودار را به ترتیب خواندن برمی‌گرداند (تا limit مورد)."""
     values = []

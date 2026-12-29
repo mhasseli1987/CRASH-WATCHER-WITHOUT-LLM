@@ -14,7 +14,7 @@ from cw import clicker, window
 from cw import engine as engine_mod
 from cw.capture import Grabber
 from cw.engine import Engine
-from cw.ocr import Reader
+from cw.ocr import Reader, parse_copied_cashout
 from cw.rules import Decision
 from cw.screen_calibration import color_button_name, read_history, read_result
 from cw.settings import Store
@@ -285,6 +285,78 @@ class RuntimeTests(unittest.TestCase):
         x, y = typed.call_args[0][:2]
         self.assertGreaterEqual(x, turnbal['x'])
         self.assertLess(x, turnbal['x'] + turnbal['width'])
+
+    def test_cashout_readback_falls_back_to_exact_clipboard_for_merged_ocr_digits(self):
+        store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        store.set('live_bets', True)
+        engine = Engine(store, 'classic')
+        engine._record = Mock()
+        engine._field_anchor = Mock(return_value=((50, 20), {'monitor': 1}))
+        engine._read_cashout = Mock(return_value=1.7)
+        grabber = SimpleNamespace(monitors=lambda: [{}, {'left': 0, 'top': 0}])
+        with patch.object(engine_mod, 'set_numeric_value') as typed, \
+             patch.object(engine_mod, 'copy_field_text', return_value='1.71') as copied, \
+             patch.object(engine_mod.time, 'sleep'):
+            self.assertTrue(engine._set_cashout(1.71, grabber, Mock()))
+        typed.assert_called_once_with(50, 20, 1.71)
+        copied.assert_called_once_with(50, 20)
+        engine._record.assert_called_with(
+            'auto_cashout_setting', target=1.71, readback=1.71,
+            verified=True, source='clipboard')
+
+    def test_cashout_clipboard_mismatch_is_not_accepted(self):
+        store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        store.set('live_bets', True)
+        engine = Engine(store, 'classic')
+        engine._record = Mock()
+        engine._field_anchor = Mock(return_value=((50, 20), {'monitor': 1}))
+        engine._read_cashout = Mock(return_value=1.7)
+        grabber = SimpleNamespace(monitors=lambda: [{}, {'left': 0, 'top': 0}])
+        with patch.object(engine_mod, 'set_numeric_value'), \
+             patch.object(engine_mod, 'copy_field_text', return_value='1.70') as copied, \
+             patch.object(engine_mod.time, 'sleep'):
+            self.assertFalse(engine._set_cashout(1.71, grabber, Mock()))
+        self.assertEqual(copied.call_count, 2)
+        args = engine._record.call_args
+        self.assertFalse(args.kwargs['verified'])
+        self.assertEqual(args.kwargs['readback'], 1.7)
+
+    def test_copied_cashout_parser_accepts_field_and_page_text(self):
+        self.assertEqual(parse_copied_cashout('1.71'), 1.71)
+        self.assertEqual(parse_copied_cashout(' 1,71\r\n'), 1.71)
+        page = ('Amount\r\nAuto cash out\r\nChance  57.89%\r\n1.71\r\n×\r\n'
+                'BankrollDOGE')
+        self.assertEqual(parse_copied_cashout(page), 1.71)
+        self.assertIsNone(parse_copied_cashout('1.71 2.0'))
+        self.assertIsNone(parse_copied_cashout(''))
+
+    def test_readable_cashout_mismatch_skips_the_slow_second_ocr_pass(self):
+        engine = Engine(Store(Path(__file__).parent / 'unused-test-settings.json'), 'classic')
+        grabber = SimpleNamespace(grab=lambda _: np.zeros((28, 150, 3), dtype=np.uint8))
+        reader = SimpleNamespace(read_line=Mock(return_value='1.7'),
+                                 read=Mock(side_effect=AssertionError('slow pass')))
+        region = {'monitor': 1, 'x': 0, 'y': 0, 'width': 150, 'height': 28}
+        self.assertEqual(engine._read_cashout(grabber, reader, region, 1.71), 1.7)
+        reader.read.assert_not_called()
+
+    def test_copy_field_text_restores_the_previous_clipboard(self):
+        api = FakeUser32()
+        with patch.object(clicker, 'user32', api), \
+             patch.object(clicker, 'get_clipboard_text', side_effect=['old', '1.71']), \
+             patch.object(clicker, 'set_clipboard_text') as restored, \
+             patch.object(clicker.time, 'sleep'):
+            self.assertEqual(clicker.copy_field_text(100, 200), '1.71')
+        restored.assert_called_once_with('old')
+        keys = [event for event in api.events if event[0] == 'key']
+        self.assertIn(('key', 0x11, 0), keys)
+        self.assertIn(('key', 0x41, 0), keys)
+        self.assertIn(('key', 0x43, 0), keys)
+        with patch.object(clicker, 'user32', api), \
+             patch.object(clicker, 'get_clipboard_text', side_effect=[None, '1.71']), \
+             patch.object(clicker, 'set_clipboard_text') as restored, \
+             patch.object(clicker.time, 'sleep'):
+            self.assertEqual(clicker.copy_field_text(100, 200), '1.71')
+        restored.assert_not_called()
 
     def test_field_anchor_tracks_a_recognized_label_when_the_panel_moves(self):
         store = Store(Path(__file__).parent / 'unused-test-settings.json')

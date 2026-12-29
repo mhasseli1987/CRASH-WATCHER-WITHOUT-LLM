@@ -129,7 +129,8 @@ class BatchTests(unittest.TestCase):
                 return None
             def read(self, area):
                 return '100.00x', []
-        with patch('cw.engine.set_numeric_value') as set_value:
+        with patch('cw.engine.set_numeric_value') as set_value, \
+             patch.object(Engine, '_clipboard_cashout', return_value=None):
             self.assertFalse(engine._set_cashout(1.9, Fake(), Fake()))
             set_value.assert_called()
 

@@ -6,6 +6,7 @@ import time
 from decimal import Decimal
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
 LEFT_DOWN = 0x0002
 LEFT_UP = 0x0004
@@ -16,6 +17,8 @@ SM_YVIRTUALSCREEN = 77
 SM_CXVIRTUALSCREEN = 78
 SM_CYVIRTUALSCREEN = 79
 SW_RESTORE = 9
+CF_UNICODETEXT = 13
+GMEM_MOVEABLE = 0x0002
 
 user32.EnumWindows.argtypes = [WNDENUMPROC, ctypes.c_void_p]
 user32.EnumWindows.restype = ctypes.c_bool
@@ -30,6 +33,22 @@ user32.ShowWindow.restype = ctypes.c_bool
 user32.SetForegroundWindow.argtypes = [ctypes.c_void_p]
 user32.SetForegroundWindow.restype = ctypes.c_bool
 user32.GetForegroundWindow.restype = ctypes.c_void_p
+user32.OpenClipboard.argtypes = [ctypes.c_void_p]
+user32.OpenClipboard.restype = ctypes.c_bool
+user32.CloseClipboard.restype = ctypes.c_bool
+user32.EmptyClipboard.restype = ctypes.c_bool
+user32.GetClipboardData.argtypes = [ctypes.c_uint]
+user32.GetClipboardData.restype = ctypes.c_void_p
+user32.SetClipboardData.argtypes = [ctypes.c_uint, ctypes.c_void_p]
+user32.SetClipboardData.restype = ctypes.c_void_p
+kernel32.GlobalAlloc.argtypes = [ctypes.c_uint, ctypes.c_size_t]
+kernel32.GlobalAlloc.restype = ctypes.c_void_p
+kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
+kernel32.GlobalLock.restype = ctypes.c_void_p
+kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+kernel32.GlobalUnlock.restype = ctypes.c_bool
+kernel32.GlobalFree.argtypes = [ctypes.c_void_p]
+kernel32.GlobalFree.restype = ctypes.c_void_p
 
 
 class POINT(ctypes.Structure):
@@ -163,3 +182,94 @@ def set_numeric_value(x: int, y: int, value) -> None:
     _send_number(amount_text(value))
     time.sleep(.1)
     _tap(0x09)
+
+
+def _open_clipboard():
+    for _ in range(8):
+        if user32.OpenClipboard(None):
+            return True
+        time.sleep(.03)
+    return False
+
+
+def get_clipboard_text():
+    """Clipboard text, or None when the clipboard is busy/non-text/empty."""
+    if not _open_clipboard():
+        return None
+    try:
+        handle = user32.GetClipboardData(CF_UNICODETEXT)
+        if not handle:
+            return None
+        pointer = kernel32.GlobalLock(handle)
+        if not pointer:
+            return None
+        try:
+            return ctypes.wstring_at(pointer)
+        finally:
+            kernel32.GlobalUnlock(handle)
+    finally:
+        user32.CloseClipboard()
+
+
+def set_clipboard_text(text: str) -> bool:
+    """Replace the clipboard with text; used to put the user's clipboard back."""
+    data = (text + '\0').encode('utf-16-le')
+    if not _open_clipboard():
+        return False
+    try:
+        user32.EmptyClipboard()
+        handle = kernel32.GlobalAlloc(GMEM_MOVEABLE, len(data))
+        if not handle:
+            return False
+        pointer = kernel32.GlobalLock(handle)
+        if not pointer:
+            kernel32.GlobalFree(handle)
+            return False
+        try:
+            ctypes.memmove(pointer, data, len(data))
+        finally:
+            kernel32.GlobalUnlock(handle)
+        if not user32.SetClipboardData(CF_UNICODETEXT, handle):
+            kernel32.GlobalFree(handle)
+            return False
+        return True
+    finally:
+        user32.CloseClipboard()
+
+
+def _select_all_and_copy() -> None:
+    """Ctrl+A then Ctrl+C without releasing Ctrl between the two keys."""
+    user32.keybd_event(0x11, 0, 0, 0)
+    time.sleep(.03)
+    user32.keybd_event(0x41, 0, 0, 0)
+    time.sleep(.06)
+    user32.keybd_event(0x41, 0, 0x0002, 0)
+    time.sleep(.02)
+    user32.keybd_event(0x43, 0, 0, 0)
+    time.sleep(.06)
+    user32.keybd_event(0x43, 0, 0x0002, 0)
+    time.sleep(.02)
+    user32.keybd_event(0x11, 0, 0x0002, 0)
+    time.sleep(.12)
+
+
+def copy_field_text(x: int, y: int):
+    """Copy the numeric field at x,y and return its exact text.
+
+    OCR can merge tightly rendered digits (1.71 reads as 1.7), while the
+    browser's own copy contains the exact input value. The previous text
+    clipboard is restored so verification does not clobber the user's text.
+    """
+    previous = get_clipboard_text()
+    click_point(x, y)
+    time.sleep(.2)
+    _select_all_and_copy()
+    copied = None
+    for _ in range(4):
+        copied = get_clipboard_text()
+        if copied is not None and copied != previous:
+            break
+        time.sleep(.08)
+    if previous is not None:
+        set_clipboard_text(previous)
+    return copied

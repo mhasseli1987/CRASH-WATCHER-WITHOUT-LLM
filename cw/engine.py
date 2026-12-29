@@ -15,13 +15,15 @@ from PySide6.QtCore import QThread, Signal
 from .batch import Batch
 from .capture import Grabber, monitor_local, to_absolute
 from .charts import sync_history, colors_in_cells, card_shift
-from .clicker import click_point, focus_game_window, scroll_up, set_numeric_value
+from .clicker import (click_point, copy_field_text, focus_game_window, scroll_up,
+                      set_numeric_value)
 from .window import capture_game_window, place_game_window
 from .forecast import Forecaster
 from .color_forecast import ColorForecaster, COLOR_FA, reduce_yellow_risk
 
-from .ocr import (Reader, amount_matches, parse_result_multiplier, parse_multipliers,
-                  text_state, parse_amount, parse_wallet)
+from .ocr import (Reader, amount_matches, parse_copied_cashout,
+                  parse_result_multiplier, parse_multipliers, text_state,
+                  parse_amount, parse_wallet)
 from .stakes import StakeProgression
 from .rules import Decision, classify, evaluate
 from .screen_calibration import HistoryNotVisible, detect_layout, read_history, read_result, color_button_name
@@ -452,7 +454,8 @@ class Engine(QThread):
             self.message.emit(message)
 
     @staticmethod
-    def _box_text(grabber, reader, region, left_only=False, matches=None) -> str:
+    def _box_text(grabber, reader, region, left_only=False, matches=None,
+                  numeric=None) -> str:
         """OCR of one monitor-relative region, enlarged like the site fields."""
         if not region:
             return ''
@@ -465,10 +468,15 @@ class Engine(QThread):
         read_line = getattr(reader, 'read_line', None)
         if matches is not None and callable(read_line):
             # The currency icon sits before the amount and can merge with its digits.
-            numeric = image[:, 15:] if not left_only and image.shape[1] > 45 else image
-            quick = cv2.resize(numeric, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+            numeric_crop = image[:, 15:] if not left_only and image.shape[1] > 45 else image
+            quick = cv2.resize(numeric_crop, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
             text = read_line(quick)
             if matches(text):
+                return text
+            # A readable but mismatched value (OCR merges 1.71 into 1.7) does
+            # not need a slow full detection pass; the caller verifies exactly
+            # through the browser's copied field text.
+            if numeric is not None and numeric(text) is not None:
                 return text
         enlarged = cv2.resize(image, None, fx=6, fy=6, interpolation=cv2.INTER_CUBIC)
         return reader.read(enlarged)[0]
@@ -574,6 +582,8 @@ class Engine(QThread):
     def _type_cashout(self, target, grabber, reader, point, region, dynamic=False):
         """Type the target and read it back; one unreadable pass is retried."""
         verified = False
+        source = 'ocr'
+        value = None
         for attempt in range(2):
             if self._stop:
                 return False
@@ -592,8 +602,26 @@ class Engine(QThread):
                 time.sleep(.15)
             if verified:
                 break
-        self._record('auto_cashout_setting', target=target, readback=value, verified=verified)
+            # Tightly rendered digits such as 1.71 can be read as 1.7 by OCR;
+            # the browser's copied field text gives the exact value.
+            copied = self._clipboard_cashout(x, y)
+            if copied is not None:
+                value = copied
+                if abs(copied - target) < .005:
+                    verified = True
+                    source = 'clipboard'
+                    break
+        self._record('auto_cashout_setting', target=target, readback=value,
+                     verified=verified, source=source)
         return verified
+
+    @staticmethod
+    def _clipboard_cashout(x, y):
+        try:
+            copied = copy_field_text(x, y)
+        except Exception:
+            return None
+        return parse_copied_cashout(copied)
 
     @classmethod
     def _read_cashout(cls, grabber, reader, region, target):
@@ -606,7 +634,8 @@ class Engine(QThread):
             value = parse_result_multiplier(text)
             return value is not None and abs(value - target) < .005
 
-        text = cls._box_text(grabber, reader, region, left_only=True, matches=matches)
+        text = cls._box_text(grabber, reader, region, left_only=True,
+                             matches=matches, numeric=parse_result_multiplier)
         return parse_result_multiplier(text)
 
     def _read_region_text(self, key, grabber, reader):
