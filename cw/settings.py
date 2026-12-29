@@ -41,10 +41,11 @@ DEFAULTS = {
     "bot_mode": "turnbal",
     "thresholds": {"red": 2.0, "yellow": 10.0},
     "risk_level": "HIGH",
-    # Classic ladder: four cash-out stages (base + up to three recoveries) and
-    # the absolute recovery stake amounts after each loss.
-    "classic_cashout_stages": [1.25, 1.30, 1.35, 1.40],
-    "classic_recovery_stakes": ["6", "8"],
+    # Classic fixed cycle: five stages (base + up to four recoveries) and the
+    # absolute stake amounts for each stage. Every hand advances one stage,
+    # independent of win or loss, and the cycle restarts after the last stage.
+    "classic_cashout_stages": [1.25, 1.30, 1.35, 1.40, 1.45],
+    "classic_recovery_stakes": ["6", "8", "10", "12"],
     # پیش‌بینی ۵ ضریب بعدی با Ollama محلی؛ کلیک بدون انتظار برای BANG.
     "forecast": {
         "enabled": False,

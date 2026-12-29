@@ -195,6 +195,7 @@ class BatchTests(unittest.TestCase):
                 cashout_writes = []
                 engine._set_cashout = lambda target, *_: cashout_writes.append(target) or True
                 engine._set_amount = lambda amount, *_: amounts.append(amount) or True
+                engine._amount_field_text = lambda *_: format(amounts[-1], 'f')
                 outcomes = ['loss'] * 5 + ['win', 'loss', 'loss', 'win', 'loss', 'win', 'win']
                 targets = []
                 engine.decision.connect(
@@ -269,6 +270,7 @@ class BatchTests(unittest.TestCase):
         cashout_writes = []
         engine._set_cashout = lambda target, *_: cashout_writes.append(target) or True
         engine._set_amount = lambda amount, *_: amounts.append(amount) or True
+        engine._amount_field_text = lambda *_: format(amounts[-1], 'f')
         outcomes = ['loss'] * 3 + ['win'] * 5
         targets = []
         engine.decision.connect(
@@ -316,6 +318,88 @@ class BatchTests(unittest.TestCase):
         finished = [data for event, data in events if event == 'batch_finished']
         self.assertEqual(finished, [{'cycle': 1, 'rounds_observed': 3}])
 
+    def test_classic_fixed_five_hand_program_ignores_win_loss_for_stages(self):
+        clock = [0.0]
+        clicks, events, amounts, cashout_writes = [], [], [], []
+        seq = [pair(1.2 + i * .17) for i in range(80)]
+        store = new_store()
+        store.set('edge_window', None)
+        store.set('observe_count', 6)
+        store.set('play_count', 5)
+        store.set('base_stakes.classic', '0.5')
+        store.set('mode_regions.classic.amount_region',
+                  {'monitor': 1, 'x': 0, 'y': 0, 'width': 10, 'height': 5})
+        store.set('classic_cashout_stages', [1.22, 1.48, 1.71, 1.22, 1.35])
+        store.set('classic_recovery_stakes', ['0.6', '0.7', '0.9', '1.1'])
+        store.set('rules.classic.cashout', True)
+        engine = Engine(store, 'classic')
+        engine._place_game_window = lambda: None
+        engine._read_charts = lambda *_: seq[int(clock[0] // 5):int(clock[0] // 5) + 6]
+        engine._click = lambda color, _: clicks.append((clock[0], color)) or True
+
+        def record(event, **data):
+            events.append((event, data))
+            if event == 'batch_finished' and data['cycle'] == 2:
+                engine.stop()
+
+        engine._record = record
+        engine._set_cashout = lambda target, *_: cashout_writes.append(target) or True
+        engine._set_amount = lambda amount, *_: amounts.append(Decimal(amount)) or True
+        engine._amount_field_text = lambda *_: format(amounts[-1], 'f')
+        outcomes = ['win', 'loss', 'win', 'loss', 'win',
+                    'loss', 'loss', 'loss', 'loss', 'loss']
+        targets = []
+        engine.decision.connect(
+            lambda _title, _color, target: targets.append(target))
+
+        def balance(*_):
+            total = Decimal('1000')
+            for i, (t, _color) in enumerate(clicks):
+                if int(clock[0] // 5) > int(t // 5):
+                    stake = amounts[i]
+                    if outcomes[i] == 'win':
+                        total += stake * (Decimal(str(targets[i])) - 1)
+                    else:
+                        total -= stake
+            return float(total)
+
+        engine._read_balance = balance
+
+        class FakeGrabber:
+            def grab(self, region):
+                return 'result'
+
+        class FakeReader:
+            def read(self, area, **kwargs):
+                index = int(clock[0] // 5)
+                if clock[0] % 5 < 3:
+                    return f'Bang @{seq[index + 5][0]:.2f}x', []
+                return '2.00x', []
+
+        def sleep(seconds):
+            clock[0] += seconds
+            if clock[0] > 180:
+                raise AssertionError('engine failed to stop')
+
+        with patch('cw.engine.Grabber', FakeGrabber), \
+             patch('cw.engine.Reader', FakeReader), \
+             patch('cw.engine.focus_game_window', return_value=True), \
+             patch('cw.engine.time.monotonic', lambda: clock[0]), \
+             patch('cw.engine.time.sleep', sleep):
+            engine._run_batch()
+        entries = [data for event, data in events if event == 'entry_click']
+        self.assertEqual(len(entries), 10)
+        self.assertEqual([d['number'] for d in entries], [1, 2, 3, 4, 5] * 2)
+        self.assertEqual([d['target'] for d in entries],
+                         [1.22, 1.48, 1.71, 1.22, 1.35] * 2)
+        self.assertEqual([Decimal(d['stake']) for d in entries],
+                         [Decimal(x) for x in ['0.5', '0.6', '0.7', '0.9', '1.1'] * 2])
+        self.assertEqual(cashout_writes, [d['target'] for d in entries])
+        self.assertEqual([data['outcome'] for event, data in events
+                          if event == 'outcome_confirmed'], outcomes)
+        self.assertEqual([data['rounds_observed'] for event, data in events
+                          if event == 'batch_finished'], [5, 5])
+
     def test_remaining_rounds_counts_only_the_open_ladder(self):
         stakes = StakeProgression('2')
         self.assertEqual(stakes.remaining_rounds, 0)
@@ -338,6 +422,9 @@ class BatchTests(unittest.TestCase):
         self.assertFalse(amount_matches('0.2', Decimal('0.4')))
         self.assertFalse(amount_matches('', Decimal('0.4')))
         self.assertFalse(amount_matches('0', Decimal('0')))
+        self.assertTrue(amount_matches('N 0.500000/2', Decimal('0.5')))
+        self.assertFalse(amount_matches('N 0.500000/2', Decimal('2')))
+        self.assertFalse(amount_matches('5.000000 0.5', Decimal('0.5')))
 
         self.assertEqual(parse_wallet('1 DOGE Wallet 9.1542246'), 9.1542246)
         self.assertEqual(parse_wallet('Wallet 10.682456'), 10.682456)
@@ -490,7 +577,7 @@ class BatchTests(unittest.TestCase):
             self.assertEqual(stakes.settle('win'), 1)
             self.assertEqual(stakes.cashout_target, 1.25)
 
-    def test_classic_custom_ladder_3_6_8_resets_after_second_recovery(self):
+    def test_classic_custom_ladder_cycles_after_last_stage_regardless_of_result(self):
         targets = [1.25, 1.30, 1.35, 1.40]
         for final_result in ('win', 'loss'):
             stakes = StakeProgression(
@@ -500,14 +587,15 @@ class BatchTests(unittest.TestCase):
             self.assertEqual((stakes.settle('loss'), stakes.cashout_target), (6, 1.30))
             self.assertEqual((stakes.settle('loss'), stakes.cashout_target), (8, 1.35))
             self.assertEqual((stakes.settle(final_result), stakes.cashout_target), (3, 1.25))
-            self.assertEqual((stakes.settle('win'), stakes.cashout_target), (3, 1.25))
+            self.assertEqual((stakes.settle('win'), stakes.cashout_target), (6, 1.30))
 
-    def test_classic_custom_ladder_win_earlier_returns_to_base(self):
+    def test_classic_custom_ladder_win_still_advances_the_fixed_program(self):
         stakes = StakeProgression(
             '3', risk_level='VERY LOW', mode='classic',
             cashout_targets=['1.25', '1.30', '1.40', '1.50'],
             recovery_stakes=['6', '8'])
         self.assertEqual((stakes.settle('loss'), stakes.cashout_target), (6, 1.30))
+        self.assertEqual((stakes.settle('win'), stakes.cashout_target), (8, 1.40))
         self.assertEqual((stakes.settle('win'), stakes.cashout_target), (3, 1.25))
 
     def test_custom_ladder_supports_third_recovery_and_fourth_stage(self):
@@ -518,6 +606,26 @@ class BatchTests(unittest.TestCase):
         amounts = [stakes.settle('loss') for _ in range(4)]
         self.assertEqual(amounts, [6, 8, 10, 3])
         self.assertEqual(stakes.cashout_target, 1.25)
+
+    def test_classic_five_stage_fixed_cycle_uses_targets_and_stakes_in_order(self):
+        targets = [1.22, 1.48, 1.71, 1.22, 1.35]
+        for outcome in ('win', 'loss'):
+            stakes = StakeProgression(
+                '0.5', risk_level='VERY LOW', mode='classic',
+                cashout_targets=targets,
+                recovery_stakes=['0.6', '0.7', '0.9', '1.1'])
+            seen = []
+            for _ in range(5):
+                seen.append((stakes.amount, stakes.cashout_target))
+                stakes.settle(outcome)
+            self.assertEqual(seen, [
+                (Decimal('0.5'), 1.22),
+                (Decimal('0.6'), 1.48),
+                (Decimal('0.7'), 1.71),
+                (Decimal('0.9'), 1.22),
+                (Decimal('1.1'), 1.35),
+            ])
+            self.assertEqual((stakes.amount, stakes.cashout_target), (Decimal('0.5'), 1.22))
 
     def test_single_recovery(self):
         for result in ('win', 'loss'):

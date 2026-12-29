@@ -1,9 +1,9 @@
 """Exact stake and cash-out progressions after confirmed outcomes."""
 from decimal import Decimal, InvalidOperation, ROUND_CEILING, localcontext
 
-# Classic can walk up to four stages: base stake + three recovery amounts.
-DEFAULT_CLASSIC_CASHOUT_STAGES = (1.25, 1.30, 1.35, 1.40)
-DEFAULT_CLASSIC_RECOVERY_STAKES = ("6", "8")
+# Classic runs a fixed cycle of up to five stages: base stake + four recovery amounts.
+DEFAULT_CLASSIC_CASHOUT_STAGES = (1.25, 1.30, 1.35, 1.40, 1.45)
+DEFAULT_CLASSIC_RECOVERY_STAKES = ("6", "8", "10", "12")
 
 
 def _positive_decimal(value, minimum=Decimal("0")):
@@ -16,7 +16,7 @@ def _positive_decimal(value, minimum=Decimal("0")):
     return number
 
 
-def parse_recovery_stakes(values, limit=3):
+def parse_recovery_stakes(values, limit=4):
     """Positive absolute recovery stakes, in order, at most ``limit`` items."""
     parsed = []
     for value in values or ():
@@ -26,7 +26,7 @@ def parse_recovery_stakes(values, limit=3):
     return tuple(parsed[:limit])
 
 
-def parse_cashout_targets(values, limit=4):
+def parse_cashout_targets(values, limit=5):
     """Cash-out multipliers above 1.0; padded to ``limit`` with the last value."""
     parsed = []
     for value in values or ():
@@ -64,20 +64,24 @@ class StakeProgression:
             self.max_doublings = min(1, self.max_doublings)
         self.classic_recovery = mode == "classic" and self.risk_level == "VERY LOW"
         self._stage_amounts = None
+        self._cyclic_classic = False
 
         custom_recovery = parse_recovery_stakes(recovery_stakes) if mode == "classic" else ()
         if custom_recovery:
-            # Configurable classic ladder, e.g. base 3 -> 6 -> 8 -> back to base.
+            # Fixed Classic cycle: base stake + up to four recovery amounts.
+            # Win or loss, each hand advances to the next stage and the cycle
+            # wraps to base after the last stage.
             self._stage_amounts = (self.base,) + custom_recovery
+            self._cyclic_classic = True
             self.max_doublings = len(custom_recovery)
             targets = parse_cashout_targets(cashout_targets)
             if targets is None:
                 targets = parse_cashout_targets(
-                    self.CASHOUT_TARGETS_BY_RISK["VERY LOW"] + (1.35, 1.40))
+                    self.CASHOUT_TARGETS_BY_RISK["VERY LOW"] + (1.35, 1.40, 1.45))
             required = len(self._stage_amounts)
             if len(targets) < required:
                 targets = tuple(targets) + (targets[-1],) * (required - len(targets))
-            self.CASHOUT_TARGETS = targets
+            self.CASHOUT_TARGETS = tuple(targets[:required])
         elif self.classic_recovery:
             self.CASHOUT_TARGETS = (1.25, 1.30)
         self.reset()
@@ -100,11 +104,16 @@ class StakeProgression:
 
     @property
     def at_limit(self):
+        if self._cyclic_classic:
+            return False
         return self.losses >= self.max_doublings
 
     @property
     def remaining_rounds(self):
-        """Bets still needed to finish the ladder (0 when it is at base)."""
+        """Bets still needed to finish the ladder or fixed Classic cycle."""
+        if self._cyclic_classic:
+            count = len(self._stage_amounts)
+            return count - self.losses if self.losses else 0
         return self.max_doublings - self.losses + 1 if self.losses > 0 else 0
 
     @property
@@ -125,13 +134,16 @@ class StakeProgression:
         self.losses = 0
 
     def settle(self, outcome):
+        if outcome not in ('win', 'loss'):
+            raise ValueError('نتیجهٔ شرط تأیید نشده است')
+        if self._cyclic_classic:
+            self.losses = (self.losses + 1) % len(self._stage_amounts)
+            return self.amount
         if outcome == 'win':
             self.reset()
-        elif outcome == 'loss':
+        else:
             if self.at_limit:
                 self.reset()
             else:
                 self.losses += 1
-        else:
-            raise ValueError('نتیجهٔ شرط تأیید نشده است')
         return self.amount

@@ -1,0 +1,92 @@
+{
+  "edge_window": {
+    "x": 33,
+    "y": 67,
+    "width": 1377,
+    "height": 905,
+    "maximized": false
+  },
+  "window_geometry": null,
+  "result_region": {
+    "monitor": 1,
+    "x": 274,
+    "y": 363,
+    "width": 403,
+    "height": 220
+  },
+  "bet_points": {
+    "red": [
+      415,
+      725
+    ],
+    "green": [
+      485,
+      725
+    ],
+    "yellow": [
+      554,
+      725
+    ]
+  },
+  "bet_point_monitor": 0,
+  "x2_region": null,
+  "bet_button_region": {
+    "monitor": 1,
+    "x": 423,
+    "y": 736,
+    "width": 258,
+    "height": 40
+  },
+  "wallet_region": null,
+  "history_region": null,
+  "colors_region": null,
+  "history_count": 6,
+  "history_newest_first": false,
+  "observe_count": 10,
+  "play_count": 6,
+  "stop_loss": 0,
+  "take_profit": 0,
+  "bot_mode": "turnbal",
+  "thresholds": {
+    "red": 2.0,
+    "yellow": 10.0
+  },
+  "cashout_target": 1.9,
+  "forecast": {
+    "enabled": false,
+    "model": "qwen3:1.7b",
+    "url": "http://127.0.0.1:11434/api/generate",
+    "horizon": 5,
+    "timeout": 20
+  },
+  "color_forecast": {
+    "enabled": true,
+    "model": "qwen3:1.7b",
+    "url": "http://127.0.0.1:11434/api/generate",
+    "horizon": 6,
+    "timeout": 30
+  },
+  "base_stakes": {},
+  "mode_regions": {},
+  "min_gap": 2,
+  "max_streak": 3,
+  "interval_ms": 250,
+  "live_bets": true,
+  "click_restore_cursor": true,
+  "rules": {
+    "turnbal": {
+      "red": true,
+      "green": true,
+      "yellow": true,
+      "pair_flip": true,
+      "cashout": false
+    },
+    "classic": {
+      "pair_flip": true,
+      "row_signal": true,
+      "streak_signal": true,
+      "value_bet": true,
+      "cashout": false
+    }
+  }
+}

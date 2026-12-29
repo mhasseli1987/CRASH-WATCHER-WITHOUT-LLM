@@ -63,6 +63,10 @@ FIELD_LABEL_GAP = 26       # label bottom to the input's centre line
 FIELD_READBACK = (150, 28)  # size of the value crop used to read it back
 
 
+class StakeMismatch(ValueError):
+    """The displayed stake is unsafe to submit."""
+
+
 def _thumb(img: np.ndarray) -> np.ndarray:
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     return cv2.resize(gray, THUMB, interpolation=cv2.INTER_AREA).astype("float32")
@@ -722,6 +726,21 @@ class Engine(QThread):
     def _amount_is_set(self, grabber, reader, amount, region=None) -> bool:
         return amount_matches(self._amount_field_text(grabber, reader, region, amount), amount)
 
+    def _confirm_classic_amount(self, grabber, reader, amount):
+        if self.mode != 'classic':
+            return
+        anchor = self._field_anchor(grabber, reader, 'amount')
+        region = anchor[1] if anchor else self.store.get('mode_regions.classic.amount_region')
+        for _ in range(2):
+            if self._stop:
+                return
+            text = self._amount_field_text(grabber, reader, region, amount)
+            if amount_matches(text, amount):
+                return
+            time.sleep(.12)
+        self._record('stake_mismatch', expected=str(amount), readback=text[:60])
+        raise StakeMismatch(f'مبلغ {amount} پیش از کلیک تأیید نشد. مقدار خوانده‌شده {text[:30]}')
+
     def _start_stakes(self, grabber, reader):
         anchor = self._field_anchor(grabber, reader, 'amount')
         region = (anchor[1] if anchor else
@@ -757,7 +776,8 @@ class Engine(QThread):
             recovery_stakes=(self.store.get('classic_recovery_stakes')
                              if self.mode == 'classic' else None),
         )
-        self._record('base_stake', amount=str(stakes.base))
+        self._record('base_stake', amount=str(stakes.base),
+                     recoveries=self.store.get('classic_recovery_stakes') if self.mode == 'classic' else None)
         return stakes
 
     def _set_amount(self, amount, grabber, reader):
@@ -808,6 +828,7 @@ class Engine(QThread):
                 point, region = located
             x, y = to_absolute(point, grabber.monitors(), int(region.get('monitor', 1)))
             set_numeric_value(x, y, amount)
+            time.sleep(.15)
             for _read in range(4):
                 readback = self._amount_field_text(grabber, reader, region, amount)
                 if amount_matches(readback, amount):
@@ -816,6 +837,11 @@ class Engine(QThread):
                 time.sleep(.15)
             if verified:
                 break
+            displayed = parse_amount(readback)
+            if displayed is not None and displayed > amount:
+                self._verified_amount = None
+                self._record('stake_mismatch', expected=str(amount), readback=readback[:60])
+                raise StakeMismatch(f'مبلغ سایت از {amount} بیشتر است. مقدار خوانده‌شده {readback[:30]}')
             # The page may still be committing the previous value: give it a
             # moment before the field is selected and typed into again.
             time.sleep(.4)
@@ -1266,6 +1292,8 @@ class Engine(QThread):
                         if (classic_button or track_rounds) and not focus_game_window():
                             raise ValueError('پنجرهٔ Nanogames برای ثبت مبلغ و کش‌اوت در پیش‌زمینه نیست')
                         self._stage_entry(decision, stakes.amount, grabber, reader)
+                    except StakeMismatch:
+                        raise
                     except (ValueError, OSError) as exc:
                         staging_failures += 1
                         self._record('staging_failed', attempt=staging_failures,
@@ -1300,6 +1328,7 @@ class Engine(QThread):
                     self.decision.emit(decision.title, decision.color, decision.target)
                     # Read before the click: the stake leaves the wallet with the bet.
                     baseline = self._balance_before_bet(grabber, reader)
+                    self._confirm_classic_amount(grabber, reader, stakes.amount)
                     if not self._click(decision.color, grabber):
                         if classic_button and not self._stop:
                             time.sleep(.25)
@@ -1438,6 +1467,7 @@ class Engine(QThread):
             if entry_prepared and self._pending_entry is not None:
                 decision = self._pending_entry
                 self.decision.emit(decision.title, decision.color, decision.target)
+                self._confirm_classic_amount(grabber, reader, stakes.amount)
                 if not self._click(decision.color, grabber):
                     if classic_button and not self._stop:
                         time.sleep(.25)

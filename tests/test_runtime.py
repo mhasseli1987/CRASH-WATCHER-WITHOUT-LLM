@@ -39,6 +39,12 @@ class FakeUser32:
     def keybd_event(self, vk, scan, flags, extra):
         self.events.append(('key', vk, flags))
 
+    def SendInput(self, count, events, size):
+        for event in events:
+            key = event.data.key
+            self.events.append(('literal', chr(key.scan), key.flags))
+        return count
+
 
 class RuntimeTests(unittest.TestCase):
     def test_trenball_moon_button_is_the_yellow_rule_color(self):
@@ -123,20 +129,31 @@ class RuntimeTests(unittest.TestCase):
         api = FakeUser32()
         with patch.object(clicker, 'user32', api), patch.object(clicker.time, 'sleep'):
             clicker.set_numeric_value(100, 200, Decimal('0.400000000'))
-        keys = [event[1] for event in api.events if event[0] == 'key' and not event[2]]
-        typed = [key for key in keys if key not in (0x11, 0x41, 0x09)]
-        # The doubled stake has to reach the field as 0.4, never as 0.
-        self.assertEqual(typed, [ord('0'), 0xBE, ord('4')])
-        self.assertEqual(keys[-1], 0x09)
-        # Ctrl+A must come before the digits, or the value is appended.
-        self.assertLess(keys.index(0x41), keys.index(ord('0')))
+        keys = [e for e in api.events if e[0] in ('key', 'literal')]
+        self.assertEqual(keys[4:-2], [('literal', c, flag) for c in '0.4' for flag in (4, 6)])
+        self.assertEqual(keys[1], ('key', 0x41, 0))
+        self.assertEqual(keys[-1], ('key', 0x09, 2))
         api.events.clear()
         with patch.object(clicker, 'user32', api), patch.object(clicker.time, 'sleep'):
             clicker.set_numeric_value(100, 200, 16)
-        keys = [event[1] for event in api.events if event[0] == 'key' and not event[2]]
-        self.assertNotIn(0xBE, keys)
-        self.assertEqual([key for key in keys if key not in (0x11, 0x41, 0x09)],
-                         [ord('1'), ord('6')])
+        self.assertEqual([e[1] for e in api.events if e[0] == 'literal' and e[2] == 4], ['1', '6'])
+
+    def test_decimal_point_lost_blocks_staging_and_final_check(self):
+        store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        store.set('live_bets', True)
+        engine = Engine(store, 'classic')
+        engine._record = Mock()
+        engine._field_anchor = Mock(return_value=((50, 20), {'monitor': 1}))
+        engine._amount_field_text = Mock(return_value='N 5.000000/2')
+        grabber = SimpleNamespace(monitors=lambda: [{}, {'left': 0, 'top': 0}])
+        with patch.object(engine_mod, 'set_numeric_value') as typed, patch.object(engine_mod.time, 'sleep'):
+            with self.assertRaises(engine_mod.StakeMismatch):
+                engine._set_amount(Decimal('0.5'), grabber, Mock())
+            typed.assert_called_once()
+            with self.assertRaises(engine_mod.StakeMismatch):
+                engine._confirm_classic_amount(grabber, Mock(), Decimal('0.5'))
+            engine._amount_field_text.return_value = 'N 0.500000/2'
+            engine._confirm_classic_amount(grabber, Mock(), Decimal('0.5'))
 
     def test_cursor_failure_never_sends_click_and_keeps_error_code(self):
         api = FakeUser32()

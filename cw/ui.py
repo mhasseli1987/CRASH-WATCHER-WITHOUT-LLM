@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import time
+from decimal import Decimal
 
 import cv2
 from PySide6.QtCore import QByteArray, QRectF, QSize, Qt, QTimer, Signal
@@ -285,7 +287,12 @@ class MainWindow(QWidget):
         self.auto_fix_button = GlassButton("فیکس صفحه خودکار")
         self.auto_fix_button.setCursor(Qt.PointingHandCursor)
         self.auto_fix_button.clicked.connect(self.fix_screen)
-        outer_layout.addWidget(self.auto_fix_button)
+        actions = QHBoxLayout()
+        actions.addWidget(self.auto_fix_button)
+        simulation = GlassButton("شبیه‌ساز")
+        simulation.clicked.connect(self._simulate)
+        actions.addWidget(simulation)
+        outer_layout.addLayout(actions)
         outer_layout.addWidget(self._rules_card())
         outer_layout.addWidget(self._calibration_card())
         outer_layout.addWidget(self._settings_card())
@@ -468,20 +475,21 @@ class MainWindow(QWidget):
         stake_label = QLabel("مبلغ پایهٔ شرط (۰ = خواندن از سایت)")
         stake_label.setObjectName("cardHint")
         self.stake_spin = QDoubleSpinBox()
-        self.stake_spin.setDecimals(2)
+        self.stake_spin.setDecimals(8)
+        self.stake_spin.setLayoutDirection(Qt.LeftToRight)
         self.stake_spin.setRange(0, 1000000)
-        self.stake_spin.setSingleStep(0.5)
+        self.stake_spin.setSingleStep(0.1)
         self.stake_spin.setValue(self._base_stake_value())
         self.stake_spin.valueChanged.connect(self._on_stake_changed)
         stake_row.addWidget(stake_label, 1)
         stake_row.addWidget(self.stake_spin)
         layout.addLayout(stake_row)
 
-        classic_title = QLabel("پله‌های کلاسیک (۴ مرحله)")
+        classic_title = QLabel("پله‌های کلاسیک (۵ مرحله)")
         classic_title.setObjectName("cardTitle")
         layout.addWidget(classic_title)
 
-        cashout_hint = QLabel("ضریب کش‌اوت مرحلهٔ ۱ تا ۴ (مرحلهٔ ۱ = مبلغ پایه)")
+        cashout_hint = QLabel("ضریب کش‌اوت مرحلهٔ ۱ تا ۵ (مرحلهٔ ۱ = مبلغ پایه)")
         cashout_hint.setObjectName("cardHint")
         layout.addWidget(cashout_hint)
         cashout_row = QHBoxLayout()
@@ -499,13 +507,26 @@ class MainWindow(QWidget):
             self.classic_cashout_spins.append(spin)
         layout.addLayout(cashout_row)
 
-        recovery_label = QLabel("مبالغ پله‌های جبرانی (دوبل) — با کاما جدا کنید")
+        recovery_label = QLabel("مبلغ هر دست در مرحله‌های ۲ تا ۵، بدون تکرار مبلغ پایه")
         recovery_label.setObjectName("cardHint")
         layout.addWidget(recovery_label)
-        self.classic_recovery_edit = QLineEdit(", ".join(self._classic_recovery_values()))
-        self.classic_recovery_edit.setPlaceholderText("مثلاً 6, 8 (حداکثر ۳ مبلغ = ۴ مرحله)")
-        self.classic_recovery_edit.editingFinished.connect(self._on_classic_recovery_changed)
-        layout.addWidget(self.classic_recovery_edit)
+        recovery_row = QHBoxLayout()
+        self.recovery_edits = []
+        saved = self._classic_recovery_values()
+        for i in range(4):
+            column = QVBoxLayout()
+            label = QLabel(f"دست {i+2}")
+            label.setObjectName("cardHint")
+            column.addWidget(label)
+            edit = QLineEdit(saved[i] if i < len(saved) else "")
+            edit.setLayoutDirection(Qt.LeftToRight)
+            edit.setMinimumHeight(28)
+            edit.setPlaceholderText("غیرفعال")
+            edit.editingFinished.connect(self._on_classic_recovery_changed)
+            column.addWidget(edit)
+            recovery_row.addLayout(column, 1)
+            self.recovery_edits.append(edit)
+        layout.addLayout(recovery_row)
         self.classic_ladder_hint = QLabel("")
         self.classic_ladder_hint.setObjectName("cardHint")
         self.classic_ladder_hint.setWordWrap(True)
@@ -514,7 +535,7 @@ class MainWindow(QWidget):
         return card
 
     def _classic_stage_values(self) -> list[float]:
-        defaults = [1.25, 1.30, 1.35, 1.40]
+        defaults = [1.25, 1.30, 1.35, 1.40, 1.45]
         values = self.store.get("classic_cashout_stages")
         parsed = []
         if isinstance(values, (list, tuple)):
@@ -525,43 +546,19 @@ class MainWindow(QWidget):
                     continue
                 if number > 1.0:
                     parsed.append(number)
-        while len(parsed) < 4:
+        while len(parsed) < 5:
             parsed.append(defaults[len(parsed)])
-        return parsed[:4]
+        return parsed[:5]
 
     def _classic_recovery_values(self) -> list[str]:
-        raw = self.store.get("classic_recovery_stakes")
-        parsed = []
-        if isinstance(raw, (list, tuple)):
-            for value in raw:
-                try:
-                    number = float(str(value).strip().replace("٫", "."))
-                except (TypeError, ValueError):
-                    continue
-                if number > 0:
-                    text = f"{number:.8f}".rstrip("0").rstrip(".")
-                    parsed.append(text)
-        if not parsed:
-            parsed = ["6", "8"]
-        return parsed[:3]
+        return [str(v) for v in (self.store.get("classic_recovery_stakes") or [])[:4]]
 
     @staticmethod
-    def _parse_recovery_text(text: str) -> list[str]:
-        cleaned = str(text or "").replace("،", ",").replace("٫", ".").replace(";", ",")
-        parsed = []
-        for part in cleaned.split(","):
-            part = part.strip()
-            if not part:
-                continue
-            try:
-                number = float(part)
-            except ValueError:
-                continue
-            if number <= 0:
-                continue
-            value = f"{number:.8f}".rstrip("0").rstrip(".")
-            parsed.append(value)
-        return parsed[:3]
+    def _recovery_text(text: str) -> str:
+        text = text.strip().replace("٫", ".").replace(",", ".")
+        if not re.fullmatch(r"(?:\d+|\d*\.\d{1,8})", text) or Decimal(text) <= 0:
+            raise ValueError
+        return format(Decimal(text), "f")
 
     def _update_classic_ladder_hint(self, *_args) -> None:
         hint = getattr(self, "classic_ladder_hint", None)
@@ -571,11 +568,13 @@ class MainWindow(QWidget):
             base = self._base_stake_value()
         except Exception:
             base = 0.0
-        stages = [f"{base:g}" if base else "پایه"]
+        stages = [f"{base:.8f}".rstrip("0").rstrip(".") if base else "پایه"]
         stages.extend(self._classic_recovery_values())
         targets = self._classic_stage_values()
-        parts = [f"{stages[i]} @ {targets[i]:.2f}x" for i in range(len(stages))]
-        hint.setText("نردبان: " + " ← ".join(parts) + " ← برگشت به پایه با برد یا باخت")
+        count = min(len(stages), len(targets))
+        parts = [f"{stages[i]} @ {targets[i]:.2f}x" for i in range(count)]
+        hint.setText("پایه و مبلغ هر دست\n\u200e" + " → ".join(parts) +
+                     f"\nبرنامهٔ ثابت {count} دستی است؛ بعد از دست {count} چرخه از نو شروع می‌شود.")
 
     def _on_classic_cashout_changed(self, *_args) -> None:
         values = [round(spin.value(), 2) for spin in self.classic_cashout_spins]
@@ -584,16 +583,30 @@ class MainWindow(QWidget):
         self._update_classic_ladder_hint()
         self._update_cashout_hint()
 
-    def _on_classic_recovery_changed(self) -> None:
-        values = self._parse_recovery_text(self.classic_recovery_edit.text())
-        if not values:
-            self.message.setText("مبالغ جبرانی نامعتبر است؛ مثلاً 6, 8")
-            return
-        self.store.set("classic_recovery_stakes", values)
-        self.store.save()
-        self.classic_recovery_edit.setText(", ".join(values))
+    def _on_classic_recovery_changed(self) -> bool:
+        entries = [edit.text().strip() for edit in self.recovery_edits]
+        while len(entries) > 1 and not entries[-1]:
+            entries.pop()
+        try:
+            values = [self._recovery_text(text) for text in entries]
+        except ValueError:
+            self.message.setText("مبلغ دست‌ها را از اول به ترتیب با مبلغ مثبت تا ۸ رقم اعشار وارد کنید")
+            return False
+        if values != self._classic_recovery_values():
+            self.store.set("classic_recovery_stakes", values)
+            self.store.save()
+        for edit, value in zip(self.recovery_edits, values):
+            edit.setText(value)
         self._update_classic_ladder_hint()
         self._update_cashout_hint()
+        return True
+
+    def _simulate(self):
+        from .simulation import Simulation
+        if not hasattr(self, "_simulation"):
+            self._simulation = Simulation(self)
+        self._simulation.show()
+        self._simulation.raise_()
 
     def _start_button(self) -> QWidget:
         self.start = GlassButton("START", role="primary")
@@ -659,7 +672,7 @@ class MainWindow(QWidget):
         if self.mode == "classic":
             targets = self._classic_stage_values()
             hint.setText(" → ".join(f"{target:.2f}" for target in targets)
-                         + " (۴ مرحلهٔ کلاسیک)")
+                         + " (۵ مرحلهٔ کلاسیک)")
             return
         risk = str(self.store.get("risk_level", "HIGH")).strip().upper()
         progression = StakeProgression("1", risk_level=risk, mode=self.mode)
@@ -787,7 +800,7 @@ class MainWindow(QWidget):
             self.store.set(f"base_stakes.{self.mode}", None)
             self.message.setText("مبلغ پایه پاک شد؛ در شروع از سایت خوانده می‌شود")
         else:
-            text = f"{value:.2f}".rstrip("0").rstrip(".")
+            text = f"{value:.8f}".rstrip("0").rstrip(".")
             self.store.set(f"base_stakes.{self.mode}", text)
             self.message.setText(f"مبلغ پایه: {text}")
         self.store.save()
@@ -924,6 +937,8 @@ class MainWindow(QWidget):
 
     def _start_run(self, *, fix_only=False) -> None:
         if self.picker is not None:
+            return
+        if not fix_only and self.mode == "classic" and not self._on_classic_recovery_changed():
             return
         self.engine = Engine(self.store, self.mode, auto_fix=True, fix_only=fix_only)
         self.engine.reading.connect(self._on_reading)

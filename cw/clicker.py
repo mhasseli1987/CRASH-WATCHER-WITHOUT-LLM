@@ -36,6 +36,34 @@ class POINT(ctypes.Structure):
     _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
 
 
+class _KeyboardInput(ctypes.Structure):
+    _fields_ = [("vk", ctypes.c_ushort), ("scan", ctypes.c_ushort),
+                ("flags", ctypes.c_ulong), ("time", ctypes.c_ulong),
+                ("extra", ctypes.c_size_t)]
+
+
+class _InputData(ctypes.Union):
+    # INPUT also holds MOUSEINPUT, the largest member of the Win32 union.
+    _fields_ = [("key", _KeyboardInput),
+                ("mouse", ctypes.c_byte * (32 if ctypes.sizeof(ctypes.c_void_p) == 8 else 24))]
+
+
+class _Input(ctypes.Structure):
+    _fields_ = [("kind", ctypes.c_ulong), ("data", _InputData)]
+
+
+def _send_number(text: str) -> None:
+    """Send literal ASCII digits and point together, independent of keyboard layout."""
+    events = (_Input * (2 * len(text)))()
+    for i, char in enumerate(text):
+        for up in (0, 1):
+            event = events[2 * i + up]
+            event.kind = 1  # INPUT_KEYBOARD
+            event.data.key = _KeyboardInput(0, ord(char), 0x04 | (up * 0x02), 0, 0)
+    if user32.SendInput(len(events), events, ctypes.sizeof(_Input)) != len(events):
+        raise OSError("ارسال کامل عدد به فیلد انجام نشد")
+
+
 def focus_game_window() -> bool:
     """Bring the visible Nanogames Edge window forward before screen reads."""
     target = None
@@ -132,6 +160,6 @@ def set_numeric_value(x: int, y: int, value) -> None:
     user32.keybd_event(0x41, 0, 0x0002, 0)
     user32.keybd_event(0x11, 0, 0x0002, 0)
     time.sleep(.15)
-    for char in amount_text(value):
-        _tap(0xBE if char == '.' else ord(char))
+    _send_number(amount_text(value))
+    time.sleep(.1)
     _tap(0x09)

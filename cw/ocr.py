@@ -11,7 +11,9 @@ NUMBER = re.compile(r"(\d+(?:[.,]\d+)?)")
 
 def parse_amount(text):
     """Read an isolated amount input without rounding fractional stakes."""
-    tokens = NUMBER.findall(str(text or ''))
+    # Narrow layouts include the /2 control at the right of the amount.
+    field = re.sub(r'[/÷]\s*2\s*$', '', str(text or ''))
+    tokens = NUMBER.findall(field)
     if len(tokens) != 1:
         return None
     try:
@@ -24,10 +26,8 @@ def parse_amount(text):
 def amount_matches(text, expected) -> bool:
     """Whether the stake field's text shows exactly this amount.
 
-    OCR of the tiny stake input returns stray words around the number
-    ('E Iivite 0.4') and extra labels, so every number in the crop is
-    compared instead of demanding a single token; trailing zeros do not
-    matter, '0.400000000' still equals 0.4.
+    Ignore stray words and trailing zeros, but never accept one number
+    out of several possible amounts.
     """
     try:
         expected = Decimal(str(expected))
@@ -35,14 +35,7 @@ def amount_matches(text, expected) -> bool:
         return False
     if not expected.is_finite() or expected <= 0:
         return False
-    for token in NUMBER.findall(str(text or '')):
-        try:
-            value = Decimal(token.replace(',', '.'))
-        except InvalidOperation:
-            continue
-        if value.is_finite() and value == expected:
-            return True
-    return False
+    return parse_amount(text) == expected
 
 
 def parse_wallet(text):
