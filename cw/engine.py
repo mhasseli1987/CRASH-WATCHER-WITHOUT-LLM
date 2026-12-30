@@ -963,7 +963,11 @@ class Engine(QThread):
                         and bounds['top'] <= y < bounds['top'] + bounds['height']), 1)
         window['monitor'] = monitor
         local = monitor_local(window, monitors)
-        for attempt in range(3):
+        # A round can be in flight (Cash Out shown instead of Bet) or OCR can
+        # misread one tiny card for a moment; keep retrying until the betting
+        # phase is visible instead of failing the whole start after one second.
+        deadline = time.monotonic() + 90.0
+        while True:
             if self._stop:
                 return False
             try:
@@ -976,12 +980,12 @@ class Engine(QThread):
                     fallback_reference_region=(self.store.get('history_region')
                                                if self.mode == 'turnbal' else None))
             except ValueError as exc:
-                if attempt == 2:
+                if time.monotonic() >= deadline:
                     self._record('screen_fix_failed', error=str(exc))
                     raise
                 if isinstance(exc, HistoryNotVisible) and focus_game_window():
                     scroll_up(x, y)
-                time.sleep(.35)
+                time.sleep(.7)
                 continue
             if self._stop:
                 return False
