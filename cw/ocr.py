@@ -11,8 +11,14 @@ NUMBER = re.compile(r"(\d+(?:[.,]\d+)?)")
 
 def parse_amount(text):
     """Read an isolated amount input without rounding fractional stakes."""
-    # Narrow layouts include the /2 control at the right of the amount.
-    field = re.sub(r'[/÷]\s*2\s*$', '', str(text or ''))
+    # The amount row has quick-bet buttons (1/2 and x2) next to the input, and
+    # narrow layouts include the /2 control. OCR of the crop can merge them
+    # into the readback ("5.00000000 /2 D X"); strip those controls first so
+    # the stake itself stays the only number.
+    field = str(text or '')
+    field = re.sub(r'(?<!\d)1\s*[/÷]\s*2(?!\d)', ' ', field)
+    field = re.sub(r'[/÷]\s*2(?!\d)', ' ', field)
+    field = re.sub(r'(?<!\d)(?:[xX×]\s*2|2\s*[xX×])(?!\d)', ' ', field)
     tokens = NUMBER.findall(field)
     if len(tokens) != 1:
         return None
@@ -63,11 +69,23 @@ def parse_wallet(text):
     return value if value > 0 else None
 
 
+def _normalize_multiplier_ocr(text: str) -> str:
+    """Repair look-alike glyphs OCR returns inside a multiplier card.
+
+    The tiny history font often reads the digit 1 as l/I/| (``1.21x`` becomes
+    ``1.2lx``) and 0 as O. Those mistakes used to make one card unreadable and
+    with it the whole history row, stopping observation after a cycle.
+    """
+    cleaned = str(text or '').replace("×", "x").replace("X", "x").replace("٬", "")
+    return cleaned.translate(str.maketrans({"l": "1", "I": "1", "|": "1",
+                                            "O": "0", "o": "0"}))
+
+
 def parse_multiplier(text: str):
     """فقط عددی را بپذیر که OCR کنار آن علامت ضریب دیده باشد."""
     if not text:
         return None
-    cleaned = str(text).replace("×", "x").replace("X", "x").replace("٬", "")
+    cleaned = _normalize_multiplier_ocr(text)
     for match in re.finditer(r"(?<!\d)(\d{1,5}(?:[.,]\d{1,2})?)\s*x\b", cleaned, re.I):
         try:
             value = float(match.group(1).replace(",", "."))
@@ -87,7 +105,7 @@ def parse_result_multiplier(text: str):
     value = parse_multiplier(text)
     if value is not None:
         return value
-    numbers = NUMBER.findall(str(text or ""))
+    numbers = NUMBER.findall(_normalize_multiplier_ocr(str(text or "")))
     if len(numbers) != 1:
         return None
     try:

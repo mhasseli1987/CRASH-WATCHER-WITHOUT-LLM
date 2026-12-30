@@ -4,8 +4,10 @@ import random
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog, QFormLayout, QHBoxLayout, QLabel, QPlainTextEdit,
-    QPushButton, QSpinBox, QVBoxLayout,
+    QSpinBox, QVBoxLayout,
 )
+
+from .glass import GlassButton
 
 
 def targets(count, previous=()):
@@ -49,7 +51,8 @@ class Simulation(QDialog):
         layout.addWidget(self.status)
         buttons = QHBoxLayout()
         for label, won in [("برد فرضی", True), ("باخت فرضی", False)]:
-            button = QPushButton(label)
+            button = GlassButton(label)
+            button.setMinimumHeight(36)
             button.clicked.connect(lambda checked=False, result=won: self.record(result))
             buttons.addWidget(button)
         layout.addLayout(buttons)

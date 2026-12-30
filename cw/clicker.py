@@ -261,13 +261,19 @@ def copy_field_text(x: int, y: int):
     clipboard is restored so verification does not clobber the user's text.
     """
     previous = get_clipboard_text()
+    # Put a marker on the clipboard first: a read that equals the marker means
+    # the copy shortcut failed, and the user's old text must not be mistaken
+    # for the field value.
+    marker = f'__crash_watcher_clipboard_{time.monotonic_ns()}__'
+    marked = bool(set_clipboard_text(marker))
     click_point(x, y)
     time.sleep(.2)
     _select_all_and_copy()
     copied = None
     for _ in range(4):
-        copied = get_clipboard_text()
-        if copied is not None and copied != previous:
+        text = get_clipboard_text()
+        if text is not None and text != (marker if marked else previous):
+            copied = text
             break
         time.sleep(.08)
     if previous is not None:

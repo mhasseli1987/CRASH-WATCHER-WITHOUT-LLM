@@ -63,6 +63,9 @@ FIELD_LABEL_TOP = .55      # share of the window that holds the bet panel
 FIELD_LABEL_WIDTH = .6     # the bet panel is on the left; the bet table is not
 FIELD_LABEL_GAP = 26       # label bottom to the input's centre line
 FIELD_READBACK = (150, 28)  # size of the value crop used to read it back
+# The stake input is narrower: further right sit the 1/2 and x2 quick buttons,
+# whose digits OCR would otherwise merge into the stake readback.
+AMOUNT_READBACK = (130, 28)
 
 
 class StakeMismatch(ValueError):
@@ -558,8 +561,9 @@ class Engine(QThread):
         x, bottom = position
         y = box['y'] + top + bottom + FIELD_LABEL_GAP
         point = (box['x'] + x + 40, y)
+        width = AMOUNT_READBACK[0] if key == 'amount' else FIELD_READBACK[0]
         region = {'monitor': box['monitor'], 'x': box['x'] + x - 10, 'y': y - 12,
-                  'width': FIELD_READBACK[0], 'height': FIELD_READBACK[1]}
+                  'width': width, 'height': FIELD_READBACK[1]}
         return point, region
 
     def _set_cashout(self, target, grabber, reader):
@@ -622,6 +626,14 @@ class Engine(QThread):
         except Exception:
             return None
         return parse_copied_cashout(copied)
+
+    @staticmethod
+    def _clipboard_amount(x, y):
+        try:
+            copied = copy_field_text(x, y)
+        except Exception:
+            return None
+        return parse_amount(copied)
 
     @classmethod
     def _read_cashout(cls, grabber, reader, region, target):
@@ -737,7 +749,8 @@ class Engine(QThread):
         return self._box_text(
             grabber, reader,
             region or self.store.get(f'mode_regions.{self.mode}.amount_region'),
-            matches=(None if expected is None else lambda text: amount_matches(text, expected)))
+            matches=(None if expected is None else lambda text: amount_matches(text, expected)),
+            numeric=parse_amount)
 
     def _read_amount(self, grabber, reader, region=None):
         """Strict read of the field: one number only (used for the base stake)."""
@@ -759,7 +772,14 @@ class Engine(QThread):
         if self.mode != 'classic':
             return
         anchor = self._field_anchor(grabber, reader, 'amount')
-        region = anchor[1] if anchor else self.store.get('mode_regions.classic.amount_region')
+        if anchor:
+            point, region = anchor
+        else:
+            region = self.store.get('mode_regions.classic.amount_region')
+            if not region:
+                return
+            point = (region['x'] + region['width'] // 3,
+                     region['y'] + region['height'] // 2)
         for _ in range(2):
             if self._stop:
                 return
@@ -767,6 +787,14 @@ class Engine(QThread):
             if amount_matches(text, amount):
                 return
             time.sleep(.12)
+        # Same fallback as during staging: noisy OCR around the 1/2 and x2
+        # buttons must not block a correct stake; the copied field text is exact.
+        x, y = to_absolute(point, grabber.monitors(), int(region.get('monitor', 1)))
+        copied = self._clipboard_amount(x, y)
+        if copied is not None and copied == Decimal(str(amount)):
+            return
+        if copied is not None:
+            text = format(copied, 'f')
         self._record('stake_mismatch', expected=str(amount), readback=text[:60])
         raise StakeMismatch(f'مبلغ {amount} پیش از کلیک تأیید نشد. مقدار خوانده‌شده {text[:30]}')
 
@@ -847,6 +875,8 @@ class Engine(QThread):
         # typing/read-back cycle is repeated before the value is rejected.
         verified = False
         readback = ''
+        source = 'ocr'
+        expected_amount = Decimal(str(amount))
         for attempt in range(3):
             if self._stop:
                 return False
@@ -866,8 +896,18 @@ class Engine(QThread):
                 time.sleep(.15)
             if verified:
                 break
-            displayed = parse_amount(readback)
-            if displayed is not None and displayed > amount:
+            # OCR of the stake row can pick up the nearby 1/2 and x2 quick
+            # buttons ("5.00000000 /2 D X"); the browser's copied field text
+            # contains the exact value.
+            copied = self._clipboard_amount(x, y)
+            if copied is not None:
+                readback = format(copied, 'f')
+                if copied == expected_amount:
+                    verified = True
+                    source = 'clipboard'
+                    break
+            displayed = copied if copied is not None else parse_amount(readback)
+            if displayed is not None and displayed > expected_amount:
                 self._verified_amount = None
                 self._record('stake_mismatch', expected=str(amount), readback=readback[:60])
                 raise StakeMismatch(f'مبلغ سایت از {amount} بیشتر است. مقدار خوانده‌شده {readback[:30]}')
@@ -875,7 +915,7 @@ class Engine(QThread):
             # moment before the field is selected and typed into again.
             time.sleep(.4)
         self._record('stake_setting', amount=str(amount), verified=verified,
-                     readback=readback.strip()[:60])
+                     readback=readback.strip()[:60], source=source)
         self._verified_amount = amount if verified else None
         return verified
 

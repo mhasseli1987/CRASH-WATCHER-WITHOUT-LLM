@@ -23,12 +23,12 @@ GRID_Y = 255.0
 # شیشه با این نسبت کوچک رندر و بعد بزرگ می‌شود: نرمیِ شکست نور بدون تاری واقعی.
 BLUR = 6
 WASH = (
-    (0.0, QColor(48, 19, 26)),
-    (0.5, QColor(24, 10, 14)),
-    (1.0, QColor(9, 3, 6)),
+    (0.0, QColor(28, 48, 92)),
+    (0.5, QColor(12, 24, 48)),
+    (1.0, QColor(4, 8, 18)),
 )
 LINE = QColor(255, 255, 255, 24)
-RIM = QColor(236, 240, 242, 150)
+RIM = QColor(224, 240, 255, 160)
 FOCUS = QColor(70, 120, 255, 230)
 
 
@@ -155,8 +155,8 @@ def paint_glass(painter: QPainter, body: QRectF, radius: float, offset: QPointF,
 
     # بدنهٔ تیرهٔ پشت شیشه
     base = QLinearGradient(body.left(), body.top(), body.left(), body.bottom())
-    base.setColorAt(0.0, QColor(16, 11, 13))
-    base.setColorAt(1.0, QColor(4, 2, 3))
+    base.setColorAt(0.0, QColor(10, 18, 34))
+    base.setColorAt(1.0, QColor(3, 6, 14))
     painter.setPen(Qt.NoPen)
     painter.setBrush(base)
     painter.drawPath(path)
@@ -273,9 +273,9 @@ class GlassButton(QAbstractButton):
 
         body = QRectF(1.5, 1.5, width - 3.0, height - 3.0)
         radius = body.height() / 2.0
-        accent = "#FF7A93" if self._running else T.WHITE
+        accent = "#8CC2FF" if self._running else T.WHITE
         paint_glass(painter, body, radius, glass_offset(self), self._cache,
-                    tint=QColor(183, 37, 63, 80) if self._running else None,
+                    tint=QColor(47, 125, 246, 92) if self._running else None,
                     lift=self._lift.value)
 
         if self.hasFocus():
@@ -291,7 +291,7 @@ class GlassButton(QAbstractButton):
         painter.setFont(font)
         text_rect = QRectF(0, 0, width, height)
         if not self.isEnabled():
-            painter.setPen(QColor(231, 214, 218, 110))
+            painter.setPen(QColor(214, 228, 248, 120))
         else:
             if self._lift.value > .05:
                 glow = QColor(accent)
@@ -343,7 +343,7 @@ class GlassSwitch(QAbstractButton):
         body = QRectF(1.5, 3.5, self.width() - 3.0, self.height() - 7.0)
         radius = body.height() / 2.0
         paint_glass(painter, body, radius, glass_offset(self), self._cache,
-                    tint=QColor(140, 16, 36, 150) if self.isChecked() else None,
+                    tint=QColor(47, 125, 246, 160) if self.isChecked() else None,
                     lift=self._lift.value, inset=2.0)
 
         knob = body.height() - 5.0
@@ -357,8 +357,8 @@ class GlassSwitch(QAbstractButton):
 
         glass = QRadialGradient(sphere.center() - QPointF(knob * .22, knob * .26), knob * .95)
         glass.setColorAt(0.0, QColor(255, 255, 255))
-        glass.setColorAt(0.55, QColor(238, 233, 234))
-        glass.setColorAt(1.0, QColor(148, 138, 142))
+        glass.setColorAt(0.55, QColor(232, 241, 252))
+        glass.setColorAt(1.0, QColor(136, 154, 184))
         painter.setBrush(glass)
         painter.drawEllipse(sphere)
 
@@ -399,7 +399,7 @@ class GlassBell(QAbstractButton):
         lift = 1.8 * self._lift.value
         body = QRectF((self.width() - side) / 2.0, (self.height() - side) / 2.0 - lift, side, side)
         paint_glass(painter, body, side / 2.0, glass_offset(self), self._cache,
-                    tint=QColor(140, 16, 36, 120), lift=self._lift.value,
+                    tint=QColor(47, 125, 246, 132), lift=self._lift.value,
                     inset=2.5, highlights=False)
 
         scale = side / 56.0
@@ -420,10 +420,10 @@ class GlassBell(QAbstractButton):
             painter.setBrush(Qt.NoBrush)
             painter.drawPath(glyph)
         painter.setPen(QPen(QColor(255, 255, 255, 235), 1.5))
-        painter.setBrush(QColor(252, 246, 247))
+        painter.setBrush(QColor(244, 249, 255))
         painter.drawPath(glyph)
         painter.setPen(Qt.NoPen)
-        painter.setBrush(QColor(252, 246, 247))
+        painter.setBrush(QColor(244, 249, 255))
         painter.drawEllipse(QRectF(-2.4, -22.5, 4.8, 5.0))
         painter.drawEllipse(QRectF(-2.6, 9.0, 5.2, 5.2))
         painter.restore()

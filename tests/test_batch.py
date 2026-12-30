@@ -426,6 +426,10 @@ class BatchTests(unittest.TestCase):
         self.assertTrue(amount_matches('N 0.500000/2', Decimal('0.5')))
         self.assertFalse(amount_matches('N 0.500000/2', Decimal('2')))
         self.assertFalse(amount_matches('5.000000 0.5', Decimal('0.5')))
+        self.assertEqual(parse_amount('5.00000000 /2 D X'), Decimal('5.00000000'))
+        self.assertTrue(amount_matches('5.00000000 /2 D X', Decimal('5')))
+        self.assertEqual(parse_amount('5.00000000 1/2 x2'), Decimal('5.00000000'))
+        self.assertIsNone(parse_amount('1/2'))
 
         self.assertEqual(parse_wallet('1 DOGE Wallet 9.1542246'), 9.1542246)
         self.assertEqual(parse_wallet('Wallet 10.682456'), 10.682456)

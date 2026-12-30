@@ -75,7 +75,7 @@ class RegionPicker(QWidget):
             "کادر دور دکمه‌های x2 و /2 بکشید — Esc برای لغو",
         )
         if not self._rect.isNull():
-            painter.setPen(QPen(QColor(theme.MAROON_SOFT), 2.0))
-            painter.setBrush(QColor(140, 16, 36, 60))
+            painter.setPen(QPen(QColor(theme.ACCENT_SOFT), 2.0))
+            painter.setBrush(QColor(47, 125, 246, 70))
             painter.drawRect(self._rect.adjusted(0, 0, -1, -1))
         painter.end()

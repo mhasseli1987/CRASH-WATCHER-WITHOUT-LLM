@@ -227,7 +227,6 @@ class MainWindow(QWidget):
         self.setObjectName("root")
         self.setWindowTitle("Crash Watcher")
         self.setLayoutDirection(Qt.RightToLeft)
-        self.setMinimumSize(400, 420)
         self._fit_to_screen()
 
         self._build()
@@ -238,14 +237,15 @@ class MainWindow(QWidget):
             self.message.setText("پنجرهٔ Nanogames در جای ذخیره‌شده قرار نگرفت")
 
     # ── ساخت پنجره ───────────────────────────────────────────────────────
+    # اندازهٔ ثابت پنجرهٔ ربات (ناحیهٔ داخلی/کلاینت) که کاربر تنظیم کرده است.
+    # اندازهٔ بیرونی روی ویندوز ۴۴۸×۸۱۶ می‌شود.
+    BOT_WIDTH, BOT_HEIGHT = 432, 777
+
     def _fit_to_screen(self) -> None:
-        """اندازهٔ پنجره را با صفحهٔ جاری هماهنگ می‌کند تا روی نمایشگر کوچک هم جا شود."""
+        """پنجرهٔ ربات را دقیقاً روی اندازهٔ ثابت انتخاب‌شده نگه می‌دارد."""
         screen = QGuiApplication.primaryScreen()
         avail = screen.availableGeometry() if screen is not None else None
-        width, height = 470, 830
-        if avail is not None:
-            width = max(400, min(470, avail.width() - 40))
-            height = max(420, min(830, avail.height() - 80))
+        width, height = self.BOT_WIDTH, self.BOT_HEIGHT
         self.resize(width, height)
         if avail is not None:
             # Keep the supplied game/Live Stats capture regions uncovered.
@@ -256,6 +256,8 @@ class MainWindow(QWidget):
                 self.restoreGeometry(QByteArray.fromBase64(saved.encode("ascii")))
             except Exception:
                 pass
+        # restoreGeometry may carry an older size; always lock to the user's size.
+        self.setFixedSize(width, height)
 
     def _build(self) -> None:
         outer = QVBoxLayout(self)

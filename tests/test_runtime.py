@@ -14,7 +14,7 @@ from cw import clicker, window
 from cw import engine as engine_mod
 from cw.capture import Grabber
 from cw.engine import Engine
-from cw.ocr import Reader, parse_copied_cashout
+from cw.ocr import Reader, parse_copied_cashout, parse_multiplier
 from cw.rules import Decision
 from cw.screen_calibration import color_button_name, read_history, read_result
 from cw.settings import Store
@@ -146,7 +146,9 @@ class RuntimeTests(unittest.TestCase):
         engine._field_anchor = Mock(return_value=((50, 20), {'monitor': 1}))
         engine._amount_field_text = Mock(return_value='N 5.000000/2')
         grabber = SimpleNamespace(monitors=lambda: [{}, {'left': 0, 'top': 0}])
-        with patch.object(engine_mod, 'set_numeric_value') as typed, patch.object(engine_mod.time, 'sleep'):
+        with patch.object(engine_mod, 'set_numeric_value') as typed, \
+             patch.object(engine_mod, 'copy_field_text', return_value=None), \
+             patch.object(engine_mod.time, 'sleep'):
             with self.assertRaises(engine_mod.StakeMismatch):
                 engine._set_amount(Decimal('0.5'), grabber, Mock())
             typed.assert_called_once()
@@ -339,24 +341,100 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(engine._read_cashout(grabber, reader, region, 1.71), 1.7)
         reader.read.assert_not_called()
 
+    def test_stake_readback_falls_back_to_exact_clipboard_for_noisy_ocr(self):
+        store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        store.set('live_bets', True)
+        engine = Engine(store, 'classic')
+        engine._record = Mock()
+        engine._field_anchor = Mock(return_value=((50, 20), {'monitor': 1}))
+        engine._amount_field_text = Mock(return_value='1.00000000 /2 D X')
+        grabber = SimpleNamespace(monitors=lambda: [{}, {'left': 0, 'top': 0}])
+        with patch.object(engine_mod, 'set_numeric_value') as typed, \
+             patch.object(engine_mod, 'copy_field_text', return_value='5.00000000') as copied, \
+             patch.object(engine_mod.time, 'sleep'):
+            self.assertTrue(engine._set_amount('5', grabber, Mock()))
+        typed.assert_called_once_with(50, 20, '5')
+        copied.assert_called_once_with(50, 20)
+        engine._record.assert_called_with(
+            'stake_setting', amount='5', verified=True,
+            readback='5.00000000', source='clipboard')
+
+    def test_stake_clipboard_mismatch_is_not_accepted(self):
+        store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        store.set('live_bets', True)
+        engine = Engine(store, 'classic')
+        engine._record = Mock()
+        engine._field_anchor = Mock(return_value=((50, 20), {'monitor': 1}))
+        engine._amount_field_text = Mock(return_value='1.00000000 /2 D X')
+        grabber = SimpleNamespace(monitors=lambda: [{}, {'left': 0, 'top': 0}])
+        with patch.object(engine_mod, 'set_numeric_value'), \
+             patch.object(engine_mod, 'copy_field_text', return_value='1.00000000') as copied, \
+             patch.object(engine_mod.time, 'sleep'):
+            self.assertFalse(engine._set_amount('5', grabber, Mock()))
+        self.assertEqual(copied.call_count, 3)
+        args = engine._record.call_args
+        self.assertFalse(args.kwargs['verified'])
+        self.assertEqual(args.kwargs['readback'], '1.00000000')
+
+    def test_final_stake_check_uses_exact_clipboard_when_ocr_is_noisy(self):
+        store = Store(Path(__file__).parent / 'unused-test-settings.json')
+        store.set('live_bets', True)
+        engine = Engine(store, 'classic')
+        engine._record = Mock()
+        engine._field_anchor = Mock(return_value=((50, 20), {'monitor': 1}))
+        engine._amount_field_text = Mock(return_value='1.00000000 /2 D X')
+        grabber = SimpleNamespace(monitors=lambda: [{}, {'left': 0, 'top': 0}])
+        with patch.object(engine_mod, 'copy_field_text', return_value='5.00000000'), \
+             patch.object(engine_mod.time, 'sleep'):
+            engine._confirm_classic_amount(grabber, Mock(), Decimal('5'))
+        engine._record.assert_not_called()
+        with patch.object(engine_mod, 'copy_field_text', return_value='1.00000000'), \
+             patch.object(engine_mod.time, 'sleep'):
+            with self.assertRaises(engine_mod.StakeMismatch):
+                engine._confirm_classic_amount(grabber, Mock(), Decimal('5'))
+
     def test_copy_field_text_restores_the_previous_clipboard(self):
         api = FakeUser32()
         with patch.object(clicker, 'user32', api), \
              patch.object(clicker, 'get_clipboard_text', side_effect=['old', '1.71']), \
-             patch.object(clicker, 'set_clipboard_text') as restored, \
+             patch.object(clicker, 'set_clipboard_text', return_value=True) as restored, \
              patch.object(clicker.time, 'sleep'):
             self.assertEqual(clicker.copy_field_text(100, 200), '1.71')
-        restored.assert_called_once_with('old')
+        self.assertEqual(restored.call_count, 2)
+        self.assertTrue(restored.call_args_list[0].args[0].startswith('__crash_watcher_clipboard_'))
+        self.assertEqual(restored.call_args_list[1].args[0], 'old')
         keys = [event for event in api.events if event[0] == 'key']
         self.assertIn(('key', 0x11, 0), keys)
         self.assertIn(('key', 0x41, 0), keys)
         self.assertIn(('key', 0x43, 0), keys)
         with patch.object(clicker, 'user32', api), \
              patch.object(clicker, 'get_clipboard_text', side_effect=[None, '1.71']), \
-             patch.object(clicker, 'set_clipboard_text') as restored, \
+             patch.object(clicker, 'set_clipboard_text', return_value=True) as marked, \
              patch.object(clicker.time, 'sleep'):
             self.assertEqual(clicker.copy_field_text(100, 200), '1.71')
-        restored.assert_not_called()
+        self.assertEqual(marked.call_count, 1)
+        self.assertTrue(marked.call_args.args[0].startswith('__crash_watcher_clipboard_'))
+
+    def test_copy_field_text_does_not_return_a_stale_clipboard_when_copy_fails(self):
+        api = FakeUser32()
+        marker = {}
+
+        def fake_set(text):
+            if text.startswith('__crash_watcher_clipboard_'):
+                marker['value'] = text
+            return True
+
+        values = iter(['old'] + [None])
+        def fake_get():
+            if 'value' in marker:
+                return marker['value']
+            return next(values, marker.get('value'))
+        with patch.object(clicker, 'user32', api), \
+             patch.object(clicker, 'get_clipboard_text', side_effect=fake_get), \
+             patch.object(clicker, 'set_clipboard_text', side_effect=fake_set) as setter, \
+             patch.object(clicker.time, 'sleep'):
+            self.assertIsNone(clicker.copy_field_text(100, 200))
+        self.assertEqual(setter.call_args_list[-1].args[0], 'old')
 
     def test_field_anchor_tracks_a_recognized_label_when_the_panel_moves(self):
         store = Store(Path(__file__).parent / 'unused-test-settings.json')
@@ -388,6 +466,18 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(read_history(image, 6, reader), [2.46, 1.25, 9.3, 1.54, 14.78, 1.15])
             reader.read_line.side_effect = ['', '']
             self.assertEqual(read_history(image, 6, reader), [])
+
+    def test_history_accepts_ocr_lookalike_digits_so_one_card_never_blocks_a_cycle(self):
+        # The tiny card font used to read 1 as l ("1.2lx", "2.3lx"), which
+        # made one card unparseable and hid every later history row.
+        image = np.zeros((150, 445, 3), dtype=np.uint8)
+        for x in range(20, 400, 70):
+            cv2.circle(image, (x, 22), 7, (0, 170, 80), -1)
+        reader = SimpleNamespace(read_line=Mock(
+            side_effect=['1.2lx', '2.3lx', 'l.14x', '2.55x', 'l.8lx', '1.OOx']))
+        self.assertEqual(read_history(image, 6, reader), [1.21, 2.31, 1.14, 2.55, 1.81, 1.0])
+        self.assertEqual(parse_multiplier('1.2lx'), 1.21)
+        self.assertEqual(parse_multiplier('l.OOx'), 1.0)
 
     def test_auto_result_rejects_multipliers_with_a_missing_decimal_separator(self):
         image = np.zeros((200, 400, 3), dtype=np.uint8)
